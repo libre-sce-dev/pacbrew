@@ -58,7 +58,7 @@ FAILED=()
 for PKG in "${PKGS[@]}"; do
     pushd "${SCRIPT_DIR}/${PKG}" || exit 1
     for DELAY in 10 60 0; do
-	makepkg --verifysource && break
+	makepkg -f --verifysource && break
 	[ ${DELAY} -gt 0 ] || FAILED+=("${PKG}")
 	sleep ${DELAY}
     done
