@@ -51,7 +51,25 @@ export MAKEFLAGS="${MAKEFLAGS:--j$(nproc)}"
 
 if [ $# -gt 0 ]; then
     PKGS=("$@")
-elif pacman -Qg ${PLATFORM}-dev > /dev/null 2>&1; then
+fi
+
+# Download everything before building anything, and try again when a server drops the connection
+FAILED=()
+for PKG in "${PKGS[@]}"; do
+    pushd "${SCRIPT_DIR}/${PKG}" || exit 1
+    for DELAY in 10 60 0; do
+	makepkg --verifysource && break
+	[ ${DELAY} -gt 0 ] || FAILED+=("${PKG}")
+	sleep ${DELAY}
+    done
+    popd
+done
+if [ ${#FAILED[@]} -gt 0 ]; then
+    echo "Could not download: ${FAILED[*]}" >&2
+    exit 1
+fi
+
+if [ $# -eq 0 ] && pacman -Qg ${PLATFORM}-dev > /dev/null 2>&1; then
     sudo pacman --noconfirm --remove ${PLATFORM}-dev || exit 1
 fi
 
