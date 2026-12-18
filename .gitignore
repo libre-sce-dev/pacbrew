@@ -1,0 +1,17 @@
+build/
+src/
+pkg/
+*.pkg.tar.*
+*.log
+*~
+
+# Downloaded sources
+*.tar.gz
+*.tar.bz2
+*.tar.xz
+*.tar.zst
+*.tgz
+*.zip
+# The same, from git. No recipe has folders of its own.
+/*/*/
+!/.github/*/

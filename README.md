@@ -1,11 +1,11 @@
 # LibreSCE pacbrew
 
-Libraries for PS4 and PS5 homebrew, packaged as Arch Linux style PKGBUILDs.
-There is one recipe for both consoles. The C++ standard library is also built
-for payloads.
+The LibreSCE SDK and libraries for PS4 and PS5 homebrew, packaged as Arch Linux
+style PKGBUILDs. There is one recipe for both consoles. The SDK and the C++
+standard library are also built for payloads.
 
-Among them are SDL2, Mesa (OpenGL, OpenGL ES and Vulkan), FFmpeg, mpv, curl,
-OpenSSL and the C++ standard library.
+The libraries include SDL2, Mesa (OpenGL, OpenGL ES and Vulkan), FFmpeg, mpv,
+curl and OpenSSL.
 
 ## Building
 The packages to install on Ubuntu 26.04 are listed in
@@ -49,4 +49,5 @@ For a package that payloads use too, write `${PLATFORM}` instead of
 `ci-libs.sh`. To build it by hand: `CARCH=ps5 PLATFORM=ps5-payload makepkg`.
 
 ## License
-Each library keeps its own license, as named in its PKGBUILD.
+The recipes are GPL-3.0-or-later, see [LICENSE](LICENSE). Each library keeps its
+own license, as named in its PKGBUILD, and so do the patches for it.
