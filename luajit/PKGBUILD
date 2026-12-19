@@ -28,7 +28,7 @@ build() {
 
     ${MAKE} amalg BUILDMODE=static \
 	    CROSS="${CROSS_PREFIX}" \
-	    DEFAULT_CC="clang" TARGET_LIBS="-lunwind" Q=
+	    DEFAULT_CC="clang" HOST_CC="cc" TARGET_LIBS="-lunwind" Q=
 }
 
 package() {
