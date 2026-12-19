@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libquickjs
+pkgname=${PLATFORM}-libquickjs
 pkgver=2026.06.04
 pkgrel=1
 pkgdesc='A small and embeddable Javascript engine'
@@ -10,8 +10,8 @@ license=('MIT')
 options=(!strip !libtool staticlibs)
 source=('https://bellard.org/quickjs/quickjs-2026-06-04.tar.xz')
 sha256sums=('b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-openlibm")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
 
 build() {
     source "${TOOLCHAIN}"

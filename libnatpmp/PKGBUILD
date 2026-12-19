@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libnatpmp
+pkgname=${PLATFORM}-libnatpmp
 pkgver=20230423
 pkgrel=1
 pkgdesc='A portable and fully compliant implementation of the NAT-PMP protocol'
@@ -11,8 +11,8 @@ options=(!strip !libtool staticlibs)
 source=("https://miniupnp.tuxfamily.org/files/libnatpmp-$pkgver.tar.gz")
 sha256sums=('0684ed2c8406437e7519a1bd20ea83780db871b3a3a5d752311ba3e889dbfc70')
 
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

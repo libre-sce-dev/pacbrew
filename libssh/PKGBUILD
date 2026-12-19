@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libssh
+pkgname=${PLATFORM}-libssh
 pkgver=0.12.2
 pkgrel=4
 pkgdesc='Library for accessing ssh client services through C libraries'
@@ -16,9 +16,9 @@ sha256sums=('49560f677d96e3706a904ac2de1116e25f3680937d51e5c92198fcba4a1c1e9f'
 	   'c73756573e79fcb9476613a13d7b22d1251a9d200a6ad0736a8d4362b95502d9'
 	   '51b84fc289caf5bc8143dfbd155ef9424185dfe816df6ba2f9c52a8fbec1afec'
 	   'be79b1aca2990896aa25a9e64aa8476752171b91d1ea0ec22a96dfe993b71c3f')
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-zlib" "${CARCH}-homebrew-openssl")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-zlib" "${PLATFORM}-openssl")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     cd "${srcdir}/libssh-${pkgver}"

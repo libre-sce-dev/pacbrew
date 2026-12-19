@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-fontconfig
+pkgname=${PLATFORM}-fontconfig
 pkgver=2.18.4
 pkgrel=1
 pkgdesc="Library for configuring and customizing font access"
@@ -10,9 +10,9 @@ license=('custom')
 options=(!strip !libtool staticlibs)
 source=("https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/$pkgver/fontconfig-$pkgver.tar.xz")
 sha256sums=('95013637eff5f81d4871dd16cd098c273264c16d0f9f0b27cc43b81b2794bee3')
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-freetype" "${CARCH}-homebrew-expat")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-freetype" "${PLATFORM}-expat")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

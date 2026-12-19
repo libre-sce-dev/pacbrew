@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libplacebo
+pkgname=${PLATFORM}-libplacebo
 pkgver=7.387.0
 pkgrel=1
 pkgdesc='Reusable library for GPU-accelerated video/image rendering primitives'
@@ -12,10 +12,10 @@ source=(https://code.videolan.org/videolan/libplacebo/-/archive/v${pkgver}/libpl
 	0001-glsl-find-the-glslang-libraries-in-vulkan-sdk.patch)
 sha256sums=('3bf5d72786682c194387c33d563872f6bfe202a9816f9dde6535a31a9b2e0d74'
 	    '40cffad2036aa7b478d7d5f3cf462a13e7fa398aa321bbaa061d4a3117469acc')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx" "${CARCH}-homebrew-mesa"
-	    "${CARCH}-homebrew-vulkan-headers" "${CARCH}-homebrew-glslang"
-	    "${CARCH}-homebrew-sdl2" "${CARCH}-homebrew-sdl2_image")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-mesa"
+	    "${PLATFORM}-vulkan-headers" "${PLATFORM}-glslang"
+	    "${PLATFORM}-sdl2" "${PLATFORM}-sdl2_image")
 
 prepare() {
     cd libplacebo-v${pkgver}

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libxml2
+pkgname=${PLATFORM}-libxml2
 pkgver=2.15.4
 pkgrel=2
 pkgdesc="XML C parser and toolkit"
@@ -10,10 +10,10 @@ license=('MIT')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/GNOME/libxml2/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('bb01bd9ac9a7403f9706816fd6d3e7888041d32b0211075feb20e755d2a9f29d')
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-xz" "${CARCH}-homebrew-zlib"
-	 "${CARCH}-homebrew-libiconv" "${CARCH}-homebrew-openlibm")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-xz" "${PLATFORM}-zlib"
+	 "${PLATFORM}-libiconv" "${PLATFORM}-openlibm")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     source "${TOOLCHAIN}"

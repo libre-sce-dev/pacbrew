@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libmicrodns
+pkgname=${PLATFORM}-libmicrodns
 pkgver=0.2.0.r30.g02ad4cb
 _commit=02ad4cbd350123130e3a854a2a0104cbd194adb1
 pkgrel=1
@@ -17,8 +17,8 @@ sha256sums=('900d470eb6ba088dc30766054bd752fdf47cfd88c8bdf9ef6466b816b2e556e7'
 	    '6c5d614a7f4f773f7e3940a0f45dc6625a7d1784ba9039c59a0d5a6b92078b14'
 	    '627bb64dbb31d7f0346880f54e199bc3ac5b3b3c9693d82c7f231f181cda98cf')
 
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     cd libmicrodns-$_commit

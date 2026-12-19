@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-bzip2
+pkgname=${PLATFORM}-bzip2
 pkgver=1.0.8
 pkgrel=1
 pkgdesc="A high-quality data compression program"
@@ -10,8 +10,8 @@ url='https://sourceware.org/bzip2'
 options=(!strip !libtool staticlibs)
 source=(https://sourceware.org/pub/bzip2/bzip2-$pkgver.tar.gz)
 sha256sums=('ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

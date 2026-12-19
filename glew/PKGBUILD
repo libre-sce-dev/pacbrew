@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-glew
+pkgname=${PLATFORM}-glew
 pkgver=2.3.1
 pkgrel=2
 pkgdesc="The OpenGL Extension Wrangler Library"
@@ -10,9 +10,9 @@ license=('custom')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/nigels-com/glew/releases/download/glew-${pkgver}/glew-${pkgver}.tgz")
 sha256sums=('b64790f94b926acd7e8f84c5d6000a86cb43967bd1e688b03089079799c9e889')
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-glu") # for glew.h
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-mesa")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-glu") # for glew.h
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-mesa")
 
 build() {
     source "${TOOLCHAIN}"

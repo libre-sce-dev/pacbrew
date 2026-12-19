@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-lexbor
+pkgname=${PLATFORM}-lexbor
 pkgver=3.0.1
 pkgrel=1
 pkgdesc='A set of fast, standards-compliant tools for working with modern web technologies'
@@ -10,8 +10,8 @@ license=('Apache-2.0')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/lexbor/lexbor/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('08ce3d18efdd09b8b3488779b97509f83cc181e09a5a4cd8162ac08d77266600')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

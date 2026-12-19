@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-imgui
+pkgname=${PLATFORM}-imgui
 pkgver=1.91.0
 pkgrel=1
 pkgdesc="Bloat-free Graphical User interface for C++"
@@ -18,9 +18,9 @@ sha256sums=('6e62c87252e6b3725ba478a1c04dc604aa0aaeec78fedcf4011f1e52548f4cc9'
             'dc7580735db811d67e61fc3a37037f72aabc36c23d074ab98e670b00ad3f4a97')
 
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-sdl2")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-sdl2")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
 
 prepare() {
     cp CMakeLists.v${pkgver}-${pkgrel}.txt        imgui-${pkgver}/CMakeLists.txt

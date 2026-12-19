@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-mpv
+pkgname=${PLATFORM}-mpv
 pkgver=0.42.0
 pkgrel=3
 pkgdesc='a free, open source, and cross-platform media player'
@@ -12,12 +12,12 @@ source=("https://github.com/mpv-player/mpv/archive/refs/tags/v$pkgver.tar.gz"
 	'0001-osdep-io-support-systems-without-F_DUPFD_CLOEXEC.patch')
 sha256sums=('bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd'
 	    '423b0379c9eba311b68f9131425103f576dea0e331adec86462ca3c2f436cc96')
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-ffmpeg" "${CARCH}-homebrew-libplacebo" "${CARCH}-homebrew-libass"
-	 "${CARCH}-homebrew-sdl2" "${CARCH}-homebrew-mesa" "${CARCH}-homebrew-luajit"
-	 "${CARCH}-homebrew-curl" "${CARCH}-homebrew-libarchive" "${CARCH}-homebrew-libjpeg-turbo"
-	 "${CARCH}-homebrew-libiconv" "${CARCH}-homebrew-openlibm" "${CARCH}-homebrew-zlib")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-ffmpeg" "${PLATFORM}-libplacebo" "${PLATFORM}-libass"
+	 "${PLATFORM}-sdl2" "${PLATFORM}-mesa" "${PLATFORM}-luajit"
+	 "${PLATFORM}-curl" "${PLATFORM}-libarchive" "${PLATFORM}-libjpeg-turbo"
+	 "${PLATFORM}-libiconv" "${PLATFORM}-openlibm" "${PLATFORM}-zlib")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
 
 prepare() {
     cd "${srcdir}/mpv-${pkgver}"

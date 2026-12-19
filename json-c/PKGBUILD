@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-json-c
+pkgname=${PLATFORM}-json-c
 pkgver=0.19
 _date=20260627
 pkgrel=1
@@ -11,9 +11,9 @@ arch=('ps4' 'ps5')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/json-c/json-c/releases/download/json-c-${pkgver}-${_date}/json-c-${pkgver}.tar.gz")
 sha256sums=('37ad0249902e301bd9052bf712e511fcc6acff4ecaad4b5900aad9ce564e26de')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-openlibm")
-depends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-openlibm")
+depends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

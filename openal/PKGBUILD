@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-openal
+pkgname=${PLATFORM}-openal
 pkgver=1.25.2
 pkgrel=2
 pkgdesc='Cross-platform 3D audio library, software implementation'
@@ -13,9 +13,9 @@ source=("https://github.com/kcat/openal-soft/archive/refs/tags/$pkgver.tar.gz"
 sha256sums=('fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894'
 	    'd718a1efe208b0b4f4ed42add5787192fbfb5e822dbd2f2f1083137b00859f05')
 
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-ffmpeg" "${CARCH}-homebrew-libsndfile"
-	     "${CARCH}-homebrew-sdl2" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-ffmpeg" "${PLATFORM}-libsndfile"
+	     "${PLATFORM}-sdl2" "${PLATFORM}-libcxx")
 
 prepare() {
     cd openal-soft-$pkgver

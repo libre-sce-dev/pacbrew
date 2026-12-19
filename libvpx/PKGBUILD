@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libvpx
+pkgname=${PLATFORM}-libvpx
 pkgver=1.17.0
 pkgrel=1
 pkgdesc='VP8 and VP9 codec'
@@ -10,8 +10,8 @@ license=(custom:BSD)
 options=(!strip !libtool staticlibs)
 source=("https://github.com/webmproject/libvpx/archive/v$pkgver/libvpx-$pkgver.tar.gz")
 sha256sums=('1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a')
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx" "${CARCH}-homebrew-openlibm")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-openlibm")
+groups=("${PLATFORM}-dev")
 
 build() {
     source "${TOOLCHAIN}"

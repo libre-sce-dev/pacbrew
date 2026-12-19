@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-sdl2_gfx
+pkgname=${PLATFORM}-sdl2_gfx
 pkgver=1.0.4
 pkgrel=1
 pkgdesc="SDL graphics drawing primitives and other support functions (Version 2)"
@@ -10,9 +10,9 @@ license=(zlib)
 source=("https://www.ferzkopp.net/Software/SDL2_gfx/SDL2_gfx-${pkgver}.tar.gz")
 sha256sums=('63e0e01addedc9df2f85b93a248f06e8a04affa014a835c2ea34bfe34e576262')
 options=(!strip !libtool staticlibs)
-makedepends=("${CARCH}-homebrew-sdk")
-depends=("${CARCH}-homebrew-sdl2")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk")
+depends=("${PLATFORM}-sdl2")
+groups=("${PLATFORM}-dev")
 
 prepare() {
     source "${TOOLCHAIN}"

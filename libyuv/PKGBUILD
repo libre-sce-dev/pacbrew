@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libyuv
+pkgname=${PLATFORM}-libyuv
 pkgver=r2828+ce488afb
 pkgrel=1
 pkgdesc="Library for YUV scaling"
@@ -13,8 +13,8 @@ source=(git+${url}#commit=${_commit}
 sha256sums=(SKIP
             cf48bab359274e3e27c392c0b194ec00d4b1b4e5bc1651251d80e4f7f75b6e03)
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
 
 prepare() {
     patch -Np1 -d libyuv -i ../0001-Do-not-build-shared-libraries.patch

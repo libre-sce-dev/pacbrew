@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libssh2
+pkgname=${PLATFORM}-libssh2
 pkgver=1.11.1
 pkgrel=1
 pkgdesc="A library implementing the SSH2 protocol as defined by Internet Drafts"
@@ -10,9 +10,9 @@ license=('BSD')
 options=(!strip !libtool staticlibs)
 source=("https://www.libssh2.org/download/libssh2-$pkgver.tar.gz")
 sha256sums=('d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7')
-makedepends=("${CARCH}-homebrew-sdk")
-depends=("${CARCH}-homebrew-openssl" "${CARCH}-homebrew-zlib")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk")
+depends=("${PLATFORM}-openssl" "${PLATFORM}-zlib")
+groups=("${PLATFORM}-dev")
 
 build() {
     source "${TOOLCHAIN}"

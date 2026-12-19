@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libsndfile
+pkgname=${PLATFORM}-libsndfile
 pkgver=1.2.2
 pkgrel=1
 pkgdesc="A C library for reading and writing files containing sampled audio data"
@@ -10,14 +10,14 @@ license=(LGPL-2.1-or-later)
 source=("https://github.com/libsndfile/libsndfile/releases/download/$pkgver/libsndfile-$pkgver.tar.xz")
 sha256sums=('3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
-depends=("${CARCH}-homebrew-flac"
-	 "${CARCH}-homebrew-lame"
-	 "${CARCH}-homebrew-libogg"
-	 "${CARCH}-homebrew-libvorbis"
-	 "${CARCH}-homebrew-mpg123"
-	 "${CARCH}-homebrew-opus")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
+depends=("${PLATFORM}-flac"
+	 "${PLATFORM}-lame"
+	 "${PLATFORM}-libogg"
+	 "${PLATFORM}-libvorbis"
+	 "${PLATFORM}-mpg123"
+	 "${PLATFORM}-opus")
 
 build() {
     source "${TOOLCHAIN}"

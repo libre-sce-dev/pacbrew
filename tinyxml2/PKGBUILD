@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-tinyxml2
+pkgname=${PLATFORM}-tinyxml2
 pkgver=11.0.0
 pkgrel=1
 pkgdesc='A simple, small, efficient, C++ XML parser that can be easily integrated into other programs'
@@ -10,8 +10,8 @@ license=('apache')
 options=(!strip !libtool staticlibs)
 source=( "https://github.com/leethomason/tinyxml2/archive/${pkgver}.tar.gz" )
 sha256sums=('5556deb5081fb246ee92afae73efd943c889cef0cafea92b0b82422d6a18f289')
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+groups=("${PLATFORM}-dev")
 
 build() {
     source "${TOOLCHAIN}"

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-openlibm
+pkgname=${PLATFORM}-openlibm
 pkgver=0.8.8
 pkgrel=1
 pkgdesc='Standalone implementation of C mathematical functions'
@@ -10,8 +10,8 @@ license=('MIT')
 options=(!strip staticlibs)
 source=("https://github.com/JuliaMath/openlibm/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('721bab18ff37160fd9e903eb211ff26fdee38c3d0041d556b07d76089c435d17')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

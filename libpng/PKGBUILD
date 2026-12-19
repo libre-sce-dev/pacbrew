@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libpng
+pkgname=${PLATFORM}-libpng
 pkgver=1.6.59
 pkgrel=2
 pkgdesc='PNG format graphic files library'
@@ -10,9 +10,9 @@ license=('custom')
 options=(!strip !libtool staticlibs)
 source=("libpng-$pkgver.tar.gz::https://github.com/pnggroup/libpng/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5')
-makedepends=("${CARCH}-homebrew-sdk")
-depends=("${CARCH}-homebrew-zlib" "${CARCH}-homebrew-openlibm")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk")
+depends=("${PLATFORM}-zlib" "${PLATFORM}-openlibm")
+groups=("${PLATFORM}-dev")
 
 build() {
     source "${TOOLCHAIN}"

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-zlib
+pkgname=${PLATFORM}-zlib
 pkgver=1.4
 pkgrel=1
 pkgdesc='Deflate compression method library'
@@ -10,8 +10,8 @@ license=('zlib')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/madler/zlib/releases/download/v$pkgver/zlib-$pkgver.tar.gz")
 sha256sums=('02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

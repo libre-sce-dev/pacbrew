@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-dav1d
+pkgname=${PLATFORM}-dav1d
 pkgver=1.5.5
 pkgrel=1
 pkgdesc='AV1 cross-platform decoder focused on speed and correctness'
@@ -12,8 +12,8 @@ source=("https://code.videolan.org/videolan/dav1d/-/archive/${pkgver}/dav1d-${pk
 	'0001-thread.h-let-pthread_np.h-include-sys-param.h-on-FreeBSD.patch')
 sha256sums=('76ad07ab121d68407b64a6f50f540c90ca0b066d178bdc9adbea14acf4ce25a9'
 	    '455e1576ecccf5aff3e7bcc0ae27219437d7d118afaf4e294b19dea121155268')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     cd dav1d-${pkgver}

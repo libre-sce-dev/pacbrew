@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-ffmpeg
+pkgname=${PLATFORM}-ffmpeg
 pkgver=9.1
 pkgrel=5
 pkgdesc='Complete solution to record, convert and stream audio and video'
@@ -12,12 +12,15 @@ source=("https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n$pkgver.tar.gz"
 	"videodec2.patch")
 sha256sums=('0ac7c9b9806b58eda00a528dcba316a2f33d291d949438900efa811d04b051bd'
 	    '81cb32c170977ad59bd6770ebf6f11a3e5051a4d30296d78b430597cb3979b90')
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-zlib" "${CARCH}-homebrew-openssl" "${CARCH}-homebrew-freetype"
-	 "${CARCH}-homebrew-libfribidi" "${CARCH}-homebrew-harfbuzz" "${CARCH}-homebrew-libass"
-	 "${CARCH}-homebrew-dav1d"
-	 "${CARCH}-homebrew-bzip2" "${CARCH}-homebrew-curl" "${CARCH}-homebrew-libiconv" "${CARCH}-homebrew-xz")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-mesa" "${CARCH}-homebrew-vulkan-headers")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-zlib" "${PLATFORM}-openssl" "${PLATFORM}-freetype"
+	 "${PLATFORM}-libfribidi" "${PLATFORM}-harfbuzz" "${PLATFORM}-libass"
+	 "${PLATFORM}-dav1d"
+	 "${PLATFORM}-bzip2" "${PLATFORM}-curl" "${PLATFORM}-libiconv" "${PLATFORM}-xz")
+makedepends=("${PLATFORM}-sdk")
+if [[ "${PLATFORM}" = *-homebrew ]]; then
+    makedepends+=("${PLATFORM}-mesa" "${PLATFORM}-vulkan-headers")
+fi
 
 prepare() {
     cd FFmpeg-n$pkgver
@@ -28,6 +31,11 @@ prepare() {
 build() {
     source "${TOOLCHAIN}"
     cd FFmpeg-n$pkgver
+
+    local opts=()
+    if [[ "${PLATFORM}" = *-homebrew ]]; then # payloads have no access to the GPU and the video decoder
+	opts+=(--enable-videodec2 --enable-vulkan)
+    fi
 
     ./configure \
 	--prefix="${PREFIX}" --enable-cross-compile \
@@ -40,10 +48,9 @@ build() {
 	--disable-debug --disable-doc --disable-programs \
 	--enable-libass \
 	--enable-libdav1d \
-	--enable-videodec2 \
-	--enable-vulkan \
 	--cc="${CC}" --cxx="${CXX}" --nm="${NM}" --strip="${STRIP}" \
-	--ar="${AR}" --ranlib="${RANLIB}" --pkg-config="${PKG_CONFIG}"
+	--ar="${AR}" --ranlib="${RANLIB}" --pkg-config="${PKG_CONFIG}" \
+	"${opts[@]}"
     ${MAKE}
 }
 

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libjpeg-turbo
+pkgname=${PLATFORM}-libjpeg-turbo
 pkgver=3.2.1
 pkgrel=1
 pkgdesc='libjpeg derivative with accelerated baseline JPEG compression and decompression'
@@ -10,8 +10,8 @@ license=('IJG')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/${pkgver}/libjpeg-turbo-${pkgver}.tar.gz")
 sha256sums=('c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f')
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-openlibm")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
+groups=("${PLATFORM}-dev")
 
 build() {
     source "${TOOLCHAIN}"

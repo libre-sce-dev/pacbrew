@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libarchive
+pkgname=${PLATFORM}-libarchive
 pkgver=3.8.11
 pkgrel=2
 pkgdesc='library that can create and read several streaming archive format'
@@ -10,10 +10,10 @@ license=('Simplified BSD')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/libarchive/libarchive/releases/download/v${pkgver}/libarchive-${pkgver}.tar.gz")
 sha256sums=('900fe9fc7237c2b04f090f3c3648de8fe597525771f5035016537ce2d667d12b')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-bzip2" "${CARCH}-homebrew-zlib"
-	     "${CARCH}-homebrew-zstd" "${CARCH}-homebrew-xz" "${CARCH}-homebrew-lz4"
-	     "${CARCH}-homebrew-libiconv" "${CARCH}-homebrew-expat")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-bzip2" "${PLATFORM}-zlib"
+	     "${PLATFORM}-zstd" "${PLATFORM}-xz" "${PLATFORM}-lz4"
+	     "${PLATFORM}-libiconv" "${PLATFORM}-expat")
 
 build() {
     source "${TOOLCHAIN}"

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libsodium
+pkgname=${PLATFORM}-libsodium
 pkgver=1.0.22
 pkgrel=1
 pkgdesc='A modern, portable, easy to use crypto library'
@@ -10,8 +10,8 @@ license=('custom:ISC')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/jedisct1/libsodium/releases/download/${pkgver}-RELEASE/libsodium-${pkgver}.tar.gz")
 sha256sums=('adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349')
-makedepends=("${CARCH}-homebrew-sdk")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk")
+groups=("${PLATFORM}-dev")
 
 build() {
     source "${TOOLCHAIN}"

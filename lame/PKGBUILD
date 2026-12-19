@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-lame
+pkgname=${PLATFORM}-lame
 pkgver=3.100
 pkgrel=1
 pkgdesc='A high quality MPEG Audio Layer III (MP3) encoder'
@@ -10,8 +10,8 @@ license=('LGPL')
 source=("https://downloads.sourceforge.net/lame/lame-$pkgver.tar.gz")
 sha256sums=('ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-faad2
+pkgname=${PLATFORM}-faad2
 pkgver=2.11.4
 pkgrel=2
 pkgdesc="Freeware Advanced Audio (AAC) Decoder"
@@ -10,9 +10,9 @@ license=('GPL-2.0-or-later')
 source=("$url/archive/$pkgver.tar.gz")
 sha256sums=('ee479ccbae4a8387ab696e6f21a481bd83fe3881471cafa81b4ae59d7d3aed43')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-openlibm")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-openlibm")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

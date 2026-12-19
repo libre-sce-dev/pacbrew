@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libass
+pkgname=${PLATFORM}-libass
 pkgver=0.17.5
 pkgrel=2
 pkgdesc='A portable subtitle renderer'
@@ -10,10 +10,10 @@ license=('custom: ISC')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/libass/libass/releases/download/$pkgver/libass-$pkgver.tar.xz")
 sha256sums=('2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc')
-depends=("${CARCH}-homebrew-libfribidi" "${CARCH}-homebrew-freetype" "${CARCH}-homebrew-harfbuzz"
-	"${CARCH}-homebrew-fontconfig" "${CARCH}-homebrew-libiconv")
-makedepends=("${CARCH}-homebrew-sdk")
-groups=("${CARCH}-homebrew-dev")
+depends=("${PLATFORM}-libfribidi" "${PLATFORM}-freetype" "${PLATFORM}-harfbuzz"
+	"${PLATFORM}-fontconfig" "${PLATFORM}-libiconv")
+makedepends=("${PLATFORM}-sdk")
+groups=("${PLATFORM}-dev")
 
 prepare() {
     source "${TOOLCHAIN}"

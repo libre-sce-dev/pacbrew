@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-sdl3
+pkgname=${PLATFORM}-sdl3
 pkgver=3.4.18
 pkgrel=1
 pkgdesc='A library for portable low-level access to video, audio, input and GPUs'
@@ -16,8 +16,8 @@ sha256sums=('9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3'
 	    '808f06d8a8118e6da9525b1da7742f8a8088b1e4f6396a824fb6347ff11b6d00'
 	    '5bf8e497e7eb84d35182ab7c1a0daa39c92fff100e249e1e468cebabb6298731'
 	    'ba5559636db996335fa8e1983e7a5480c0a43dc4610a48a9f6b9e10c92ab8563')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     cd SDL3-${pkgver}

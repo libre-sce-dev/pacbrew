@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libsmb2
+pkgname=${PLATFORM}-libsmb2
 pkgver=6.3.2
 pkgrel=1
 pkgdesc="SMB2/3 userspace client"
@@ -10,8 +10,8 @@ license=('GPL')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/sahlberg/libsmb2/archive/refs/tags/libsmb2-$pkgver.tar.gz")
 sha256sums=('a9e59c2e0bf5fe1232142e2ae3a00697046a0201ce85ae5f80af714cc85dc66a')
-makedepends=("${CARCH}-homebrew-sdk")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk")
+groups=("${PLATFORM}-dev")
 
 prepare() {
     cd libsmb2-libsmb2-$pkgver

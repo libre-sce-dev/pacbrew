@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-luajit
+pkgname=${PLATFORM}-luajit
 pkgver=2.1.1795877850
 pkgrel=1
 pkgdesc='Just-in-time compiler and drop-in replacement for Lua 5.1'
@@ -10,8 +10,8 @@ license=('MIT')
 options=(!strip !libtool staticlibs)
 source=("git+https://github.com/LuaJIT/LuaJIT.git#commit=b82d612fe6d4d9901e63cb9fb9d7ddd201b03180")
 sha256sums=('SKIP')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-openlibm" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm" "${PLATFORM}-libcxx")
 
 prepare() {
     cd LuaJIT

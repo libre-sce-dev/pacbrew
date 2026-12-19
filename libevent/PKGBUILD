@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libevent
+pkgname=${PLATFORM}-libevent
 pkgver=2.1.13
 pkgrel=1
 pkgdesc="Event notification library"
@@ -11,8 +11,8 @@ options=(!strip !libtool staticlibs)
 source=(https://github.com/libevent/libevent/releases/download/release-${pkgver}-stable/libevent-${pkgver}-stable.tar.gz)
 sha256sums=('f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c')
 
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-zlib" "${CARCH}-homebrew-openlibm")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-zlib" "${PLATFORM}-openlibm")
 
 build() {
     source "${TOOLCHAIN}"

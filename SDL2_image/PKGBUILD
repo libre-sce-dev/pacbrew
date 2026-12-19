@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-sdl2_image
+pkgname=${PLATFORM}-sdl2_image
 pkgver=2.8.12
 pkgrel=2
 pkgdesc='SDL2 image loading library.'
@@ -12,12 +12,12 @@ source=("https://github.com/libsdl-org/SDL_image/releases/download/release-${pkg
 	"0001-cmake-without-the-shared-library-SDL2_image-SDL2_image-is-the-static-one.patch")
 sha256sums=('393f5efb50536ec13ca4f4affb69cc9966d3c3f969e6c5e701faddf9f9785381'
 	    '7500009f7eb5ea51b9882bbf77856ce09f3a1739f8a443d554c4cba824b06389')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-openlibm")
-depends=("${CARCH}-homebrew-sdl2"
-	 "${CARCH}-homebrew-libpng"
-	 "${CARCH}-homebrew-libjpeg-turbo"
-	 "${CARCH}-homebrew-libwebp")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
+depends=("${PLATFORM}-sdl2"
+	 "${PLATFORM}-libpng"
+	 "${PLATFORM}-libjpeg-turbo"
+	 "${PLATFORM}-libwebp")
 
 prepare() {
     cd SDL2_image-$pkgver

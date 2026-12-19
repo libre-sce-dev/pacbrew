@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-miniupnpc
+pkgname=${PLATFORM}-miniupnpc
 pkgver=2.3.5
 pkgrel=1
 pkgdesc='Small UPnP client library/tool to access Internet Gateway Devices'
@@ -10,8 +10,8 @@ license=('BSD')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/miniupnp/miniupnp/releases/download/miniupnpc_${pkgver//./_}/miniupnpc-${pkgver}.tar.gz")
 sha256sums=('b9a1e57233216c5f62572de6d628e73e910f50cdb71e9c0eb89b169ce154d256')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     cd miniupnpc-${pkgver}
@@ -31,5 +31,5 @@ package() {
     cd miniupnpc-$pkgver
 
     export DESTDIR="${pkgdir}/${SYSROOT}"
-    ${MAKE} install-static EXECUTABLES= # :D
+    ${MAKE} install-static EXECUTABLES= SHAREDLIBRARY=
 }

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-ncurses
+pkgname=${PLATFORM}-ncurses
 pkgver=6.6
 pkgrel=1
 pkgdesc='System V Release 4.0 curses emulation library'
@@ -10,8 +10,8 @@ license=('MIT')
 options=(!strip !libtool staticlibs)
 source=("https://ftp.osuosl.org/pub/gnu/ncurses/ncurses-${pkgver}.tar.gz")
 sha256sums=('355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 # There is no terminfo database on the consoles: only these terminals work
 _fallbacks=xterm-256color,xterm,xterm-color,screen-256color,screen
@@ -48,7 +48,7 @@ package() {
     cd ncurses-$pkgver/build-${CARCH}
 
     export DESTDIR="${pkgdir}/${SYSROOT}"
-    ${MAKE} install
+    ${MAKE} install DESTDIR="${DESTDIR}" # configure stored that of the payload SDK
     rm -rf "${DESTDIR}${PREFIX}/bin" # ncursesw6-config, without the sysroot
 
     # Only the wide character libraries are built: let -lncurses and the like use them

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-openmp
+pkgname=${PLATFORM}-openmp
 pkgver=20.1.8
 pkgrel=1
 pkgdesc="LLVM OpenMP Runtime Library"
@@ -10,8 +10,8 @@ license=('Apache2')
 options=(!strip staticlibs)
 source=("https://github.com/llvm/llvm-project/releases/download/llvmorg-${pkgver}/llvm-project-${pkgver}.src.tar.xz")
 sha256sums=('6898f963c8e938981e6c4a302e83ec5beb4630147c7311183cf61069af16333d')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

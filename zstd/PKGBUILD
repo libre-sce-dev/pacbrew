@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-zstd
+pkgname=${PLATFORM}-zstd
 pkgver=1.6.0
 pkgrel=1
 pkgdesc='Zstandard - Fast real-time compression algorithm'
@@ -10,8 +10,8 @@ license=(BSD-3-Clause GPL-2.0-only)
 options=(!strip !libtool staticlibs)
 source=(https://github.com/facebook/zstd/releases/download/v${pkgver}/zstd-${pkgver}.tar.gz)
 sha256sums=('2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

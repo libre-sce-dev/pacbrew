@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-jansson
+pkgname=${PLATFORM}-jansson
 pkgver=2.15.1
 pkgrel=1
 pkgdesc='C library for encoding, decoding and manipulating JSON data'
@@ -10,8 +10,8 @@ license=('MIT')
 source=("https://github.com/akheron/jansson/releases/download/v$pkgver/jansson-$pkgver.tar.gz")
 sha256sums=('0c7114dc0b2d22a670724a1f95922029d7077c19dbf79a584cb8084d2f267f2f')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

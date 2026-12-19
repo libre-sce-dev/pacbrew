@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-opus
+pkgname=${PLATFORM}-opus
 pkgver=1.6.1
 pkgrel=2
 pkgdesc='Totally open, royalty-free, highly versatile audio codec'
@@ -10,9 +10,9 @@ license=('BSD-3-Clause')
 source=("opus-$pkgver.tar.gz::https://github.com/xiph/opus/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('bf0b97ec7a65890b8db90ef94c4d6c18de12584c3085031953a10986f5917745')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-openlibm")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-openlibm")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     # Not autogen.sh, which downloads DNN models that are not used here

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libwebp
+pkgname=${PLATFORM}-libwebp
 pkgver=1.6.0
 pkgrel=1
 pkgdesc='WebP is a modern image format that provides superior lossless and lossy compression for images on the web.'
@@ -10,9 +10,9 @@ license=('BSD')
 options=(!strip !libtool staticlibs)
 source=("libwebp-$pkgver.tar.gz::https://github.com/webmproject/libwebp/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136')
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-openlibm")
-depends=("${CARCH}-homebrew-zlib")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
+depends=("${PLATFORM}-zlib")
+groups=("${PLATFORM}-dev")
 
 prepare() {
     cd libwebp-$pkgver

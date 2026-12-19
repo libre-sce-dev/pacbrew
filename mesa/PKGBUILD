@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-mesa
+pkgname=${PLATFORM}-mesa
 pkgver=26.2.0
 pkgrel=21
 pkgdesc='Open-source Vulkan, OpenGL and OpenGL ES drivers (RADV, zink)'
@@ -8,9 +8,9 @@ url='https://www.mesa3d.org/'
 arch=('ps4' 'ps5')
 license=('MIT AND BSD-3-Clause AND SGI-B-2.0')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx" "${CARCH}-homebrew-openlibm"
-	     "${CARCH}-homebrew-zlib" "${CARCH}-homebrew-zstd")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-openlibm"
+	     "${PLATFORM}-zlib" "${PLATFORM}-zstd")
 
 source=("https://mesa.freedesktop.org/archive/mesa-${pkgver}.tar.xz"
 	'0001-build-util-support-the-PS4-and-the-PS5.patch'

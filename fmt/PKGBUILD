@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-fmt
+pkgname=${PLATFORM}-fmt
 pkgver=12.2.1
 pkgrel=1
 pkgdesc='Open-source formatting library for C++'
@@ -10,9 +10,9 @@ license=('MIT')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/fmtlib/fmt/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('449374d74f31b67796dece454d59b93e6f1538efcce0e9ac78000c98142c139e')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
-depends=("${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
+depends=("${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

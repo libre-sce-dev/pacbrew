@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-glm
+pkgname=${PLATFORM}-glm
 pkgver=1.0.3
 pkgrel=1
 pkgdesc="C++ mathematics library for 3D software based on the OpenGL Shading Language (GLSL) specification"
@@ -10,8 +10,8 @@ url="http://glm.g-truc.net"
 options=(!strip !libtool staticlibs)
 source=("https://github.com/g-truc/glm/archive/refs/tags/${pkgver}.tar.gz")
 sha256sums=('6775e47231a446fd086d660ecc18bcd076531cfedd912fbd66e576b118607001')
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+groups=("${PLATFORM}-dev")
 
 build() {
     source "${TOOLCHAIN}"

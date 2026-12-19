@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-dht
+pkgname=${PLATFORM}-dht
 pkgver=0.28
 pkgrel=1
 pkgdesc='BitTorrent DHT library'
@@ -13,8 +13,8 @@ source=(https://github.com/jech/dht/archive/refs/tags/dht-$pkgver.tar.gz
 sha256sums=('2f91db29636ca84503b4bb59d7a4a6a681c3a547e12ef775f83e99b69be92f2d'
             '91fb75029bf04456bb7fd9c7cc14d544e906d35a309cc8de5be081049aeb7649')
 
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 prepare() {
     patch -d dht-dht-$pkgver -p1 < dht-cmake.patch # Add cmake support

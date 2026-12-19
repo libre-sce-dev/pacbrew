@@ -18,23 +18,24 @@ PKGS=(sdk openlibm libcxx openmp fast_float fmt glm
       libmad libmodplug libsndfile
       libtheora libmpeg2 libvpx libx264 libyuv
       freetype harfbuzz fontconfig libass dav1d
-      vulkan-headers mesa glslang glu glew
-      ffmpeg
-      SDL2 SDL2_mixer SDL2_ttf SDL2_image SDL2_net SDL2_gfx SDL2_kitchensink
-      imgui openal
       lua luajit libquickjs
-      libplacebo mpv rmlui
       ncurses physfs)
 
-# The libraries that payloads can use so far
-PAYLOAD_PKGS=(sdk libcxx)
+# Payloads run as system programs, which cannot use the GPU, the screen and audio
+HOMEBREW_PKGS=(vulkan-headers mesa glslang glu glew
+	       ffmpeg
+	       SDL2 SDL2_mixer SDL2_ttf SDL2_image SDL2_net SDL2_gfx SDL2_kitchensink
+	       imgui openal
+	       libplacebo mpv rmlui)
+PAYLOAD_PKGS=(ffmpeg)
 
 case "$1" in
     ps4-homebrew|ps5-homebrew)
-	export PLATFORM=$1;;
+	export PLATFORM=$1
+	PKGS+=("${HOMEBREW_PKGS[@]}");;
     ps4-payload|ps5-payload)
 	export PLATFORM=$1
-	PKGS=("${PAYLOAD_PKGS[@]}");;
+	PKGS+=("${PAYLOAD_PKGS[@]}");;
     *)
 	echo "Usage: $0 ps4-homebrew|ps5-homebrew|ps4-payload|ps5-payload [PACKAGE]..." >&2
 	exit 1;;

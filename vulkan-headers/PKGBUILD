@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-vulkan-headers
+pkgname=${PLATFORM}-vulkan-headers
 pkgver=1.4.369
 pkgrel=1
 pkgdesc='Vulkan header files and API registry'
@@ -10,8 +10,8 @@ license=('Apache-2.0 OR MIT')
 options=(!strip libtool staticlibs)
 source=("https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('a63c6efc6f611e46aa83d65947398d548a718d3a32075e7b2238a930b3a42ced')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 
 build() {
     source "${TOOLCHAIN}"

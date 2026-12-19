@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-a52dec
+pkgname=${PLATFORM}-a52dec
 pkgver=0.8.0
 pkgrel=1
 pkgdesc='Library for decoding ATSC A/52 (AC-3) audio streams'
@@ -10,8 +10,8 @@ license=('GPL-2.0-or-later')
 source=("https://distfiles.macports.org/a52dec/a52dec-$pkgver.tar.gz")
 sha256sums=('03c181ce9c3fe0d2f5130de18dab9bd8bc63c354071515aa56983c74a9cffcc9')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-openlibm")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
 
 prepare() {
     cd a52dec-$pkgver

@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-glslang
+pkgname=${PLATFORM}-glslang
 pkgver=16.7.0
 pkgrel=1
 pkgdesc='Khronos reference front-end for GLSL/ESSL and GLSL to SPIR-V compiler'
@@ -10,9 +10,9 @@ license=('BSD-3-Clause AND BSD-2-Clause AND MIT AND Apache-2.0 AND GPL-3.0-or-la
 options=(!strip !libtool staticlibs)
 source=("https://github.com/KhronosGroup/glslang/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('68b6beb0d4575fdac61b0530a46a427993543124f751fd08954048b4bf6ec04e')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
-depends=("${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
+depends=("${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

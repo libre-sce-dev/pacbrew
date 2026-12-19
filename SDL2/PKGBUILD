@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-sdl2
+pkgname=${PLATFORM}-sdl2
 pkgver=2.32.10
 pkgrel=11
 pkgdesc='A library for portable low-level access to video, audio, joysticks...'
@@ -18,10 +18,10 @@ sha256sums=('SKIP'
 	    '6c42e19c986149b79f8367b12e3655946b497f7000e88c8f69d327c8eb602660'
 	    'df19090404479b3ea40881b815c52249f93280f892e136da4343c492aa112755'
 	    'd5662aa7dbd15814ec034d01fc5c31aa0a30a006a9e51d73b99493efc265c40f')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
 # SDL loads the libraries of Mesa when a program asks for them
-optdepends=("${CARCH}-homebrew-mesa: OpenGL, OpenGL ES and Vulkan")
+optdepends=("${PLATFORM}-mesa: OpenGL, OpenGL ES and Vulkan")
 
 prepare() {
     cd SDL

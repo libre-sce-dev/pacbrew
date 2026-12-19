@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-harfbuzz
+pkgname=${PLATFORM}-harfbuzz
 pkgver=15.2.0
 pkgrel=2
 arch=('ps4' 'ps5')
@@ -10,10 +10,10 @@ license=('MIT')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/harfbuzz/harfbuzz/releases/download/$pkgver/harfbuzz-$pkgver.tar.xz")
 sha256sums=('e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb')
-groups=("${CARCH}-homebrew-dev")
-depends=("${CARCH}-homebrew-freetype"
-	 "${CARCH}-homebrew-libpng" "${CARCH}-homebrew-openlibm" "${CARCH}-homebrew-zlib")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx")
+groups=("${PLATFORM}-dev")
+depends=("${PLATFORM}-freetype"
+	 "${PLATFORM}-libpng" "${PLATFORM}-openlibm" "${PLATFORM}-zlib")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

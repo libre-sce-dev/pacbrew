@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libzip
+pkgname=${PLATFORM}-libzip
 pkgver=1.12.1
 pkgrel=2
 pkgdesc="C library for reading, creating, and modifying zip archives"
@@ -11,10 +11,10 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/nih-at/libzip/releases/download/v${pkgver}/libzip-${pkgver}.tar.xz")
 sha256sums=('c40062022a1963c80573d48f6070792297cecd7c6bffe3aefcac0d8b9bee8913')
 
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk")
-depends=("${CARCH}-homebrew-zlib" "${CARCH}-homebrew-bzip2" "${CARCH}-homebrew-zstd"
-	 "${CARCH}-homebrew-xz" "${CARCH}-homebrew-openssl")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk")
+depends=("${PLATFORM}-zlib" "${PLATFORM}-bzip2" "${PLATFORM}-zstd"
+	 "${PLATFORM}-xz" "${PLATFORM}-openssl")
 
 build() {
     source "${TOOLCHAIN}"

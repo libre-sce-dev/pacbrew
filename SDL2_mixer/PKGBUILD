@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-sdl2_mixer
+pkgname=${PLATFORM}-sdl2_mixer
 pkgver=2.8.2
 pkgrel=1
 pkgdesc="A sample multi-channel audio mixer library."
@@ -10,8 +10,8 @@ license=("zlib")
 options=(!strip !libtool staticlibs)
 source=("${url}/releases/download/release-${pkgver}/SDL2_mixer-${pkgver}.tar.gz")
 sha256sums=('938dff531d00ace2296557a6599abe6f34599e2f34f0a4a08a397e2ccac8b8f7')
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-sdl2")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-sdl2")
 
 build() {
     source "${TOOLCHAIN}"

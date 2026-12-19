@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-file
+pkgname=${PLATFORM}-file
 pkgver=5.48
 pkgrel=2
 pkgdesc='File type identification utility'
@@ -10,10 +10,10 @@ url='https://www.darwinsys.com/file/'
 options=(!strip !libtool staticlibs)
 source=("https://astron.com/pub/file/file-$pkgver.tar.gz")
 sha256sums=('ed14656883b23a364b4057c05595d93252da9bc473d30106519519d0da141283')
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-openlibm")
-depends=("${CARCH}-homebrew-zlib" "${CARCH}-homebrew-xz" "${CARCH}-homebrew-bzip2"
-	 "${CARCH}-homebrew-zstd")
-groups=("${CARCH}-homebrew-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
+depends=("${PLATFORM}-zlib" "${PLATFORM}-xz" "${PLATFORM}-bzip2"
+	 "${PLATFORM}-zstd")
+groups=("${PLATFORM}-dev")
 
 build() {
     cd file-$pkgver

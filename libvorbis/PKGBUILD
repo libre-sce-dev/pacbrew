@@ -1,6 +1,6 @@
 source ../platform.sh
 
-pkgname=${CARCH}-homebrew-libvorbis
+pkgname=${PLATFORM}-libvorbis
 pkgver=1.3.7
 pkgrel=2
 pkgdesc='Reference implementation of the Ogg Vorbis audio format'
@@ -10,8 +10,8 @@ license=('BSD')
 source=("https://ftp.osuosl.org/pub/xiph/releases/vorbis/libvorbis-$pkgver.tar.gz")
 sha256sums=('0e982409a9c3fc82ee06e08205b1355e5c6aa4c36bca58146ef399621b0ce5ab')
 options=(!strip !libtool staticlibs)
-groups=("${CARCH}-homebrew-dev")
-makedepends=("${CARCH}-homebrew-sdk" "${CARCH}-homebrew-libcxx" "${CARCH}-homebrew-libogg")
+groups=("${PLATFORM}-dev")
+makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-libogg")
 
 build() {
     source "${TOOLCHAIN}"
