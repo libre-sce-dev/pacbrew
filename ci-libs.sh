@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 # Builds and installs all packages, or only those given: ./ci-libs.sh PLATFORM [PACKAGE]...
+# Only downloads the sources, which all platforms share: SRCDEST=FOLDER ./ci-libs.sh download
 
 SCRIPT_PATH="$(realpath "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(dirname "${SCRIPT_PATH}")"
@@ -30,6 +31,10 @@ HOMEBREW_PKGS=(vulkan-headers mesa glslang glu glew
 PAYLOAD_PKGS=(ffmpeg)
 
 case "$1" in
+    download)
+	DOWNLOAD_ONLY=1
+	export PLATFORM=ps5-homebrew # has all packages
+	PKGS+=("${HOMEBREW_PKGS[@]}");;
     ps4-homebrew|ps5-homebrew)
 	export PLATFORM=$1
 	PKGS+=("${HOMEBREW_PKGS[@]}");;
@@ -37,7 +42,7 @@ case "$1" in
 	export PLATFORM=$1
 	PKGS+=("${PAYLOAD_PKGS[@]}");;
     *)
-	echo "Usage: $0 ps4-homebrew|ps5-homebrew|ps4-payload|ps5-payload [PACKAGE]..." >&2
+	echo "Usage: $0 download|ps4-homebrew|ps5-homebrew|ps4-payload|ps5-payload [PACKAGE]..." >&2
 	exit 1;;
 esac
 shift
@@ -69,6 +74,7 @@ if [ ${#FAILED[@]} -gt 0 ]; then
     echo "Could not download: ${FAILED[*]}" >&2
     exit 1
 fi
+[ -z "${DOWNLOAD_ONLY}" ] || exit 0
 
 if [ $# -eq 0 ] && pacman -Qg ${PLATFORM}-dev > /dev/null 2>&1; then
     sudo pacman --noconfirm --remove ${PLATFORM}-dev || exit 1

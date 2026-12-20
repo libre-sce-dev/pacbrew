@@ -23,6 +23,12 @@ own. To build only some of the packages, name them:
 ./ci-libs.sh ps5-homebrew zlib openssl
 ```
 
+To download the sources once for several platforms, put them in a shared folder:
+```sh
+export SRCDEST=$HOME/pacbrew-sources
+./ci-libs.sh download
+```
+
 To install a package file by hand, use the `pacman.conf` in this folder. That
 of the system usually only accepts packages for the computer itself:
 ```sh
