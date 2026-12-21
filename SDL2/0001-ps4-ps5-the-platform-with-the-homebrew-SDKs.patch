@@ -4,29 +4,29 @@ Date: Thu, 17 Dec 2026 20:05:30 +0100
 Subject: [PATCH 1/4] ps4, ps5: the platform, with the homebrew SDKs
 
 ---
- CMakeLists.txt                         | 101 ++++++++++++-
+ CMakeLists.txt                         | 101 +++++++++++-
  cmake/sdlchecks.cmake                  |   4 +
- docs/README-sce.md                     | 115 +++++++++++++++
+ docs/README-sce.md                     | 123 +++++++++++++++
  include/SDL_config.h.cmake             |   4 +
- include/SDL_hints.h                    |  18 +++
+ include/SDL_hints.h                    |   3 +
  include/SDL_main.h                     |   4 +
  include/SDL_platform.h                 |   8 +
  src/SDL.c                              |   6 +-
  src/audio/SDL_audio.c                  |   3 +
  src/audio/SDL_sysaudio.h               |   1 +
- src/core/sce/SDL_sce.c                 | 145 ++++++++++++++++++
- src/core/sce/SDL_sce.h                 |  86 +++++++++++
+ src/core/sce/SDL_sce.c                 | 145 +++++++++++++++++
+ src/core/sce/SDL_sce.h                 |  86 ++++++++++
  src/dynapi/SDL_dynapi.h                |   2 +
- src/filesystem/sce/SDL_sysfilesystem.c | 196 +++++++++++++++++++++++++
+ src/filesystem/sce/SDL_sysfilesystem.c | 208 +++++++++++++++++++++++++
  src/joystick/SDL_joystick.c            |   3 +
  src/joystick/SDL_sysjoystick.h         |   1 +
- src/locale/sce/SDL_syslocale.c         |  77 ++++++++++
- src/main/sce/SDL_sce_main.c            | 175 ++++++++++++++++++++++
- src/misc/sce/SDL_sysurl.c              |  43 ++++++
+ src/locale/sce/SDL_syslocale.c         |  77 +++++++++
+ src/main/sce/SDL_sce_main.c            | 204 ++++++++++++++++++++++++
+ src/misc/sce/SDL_sysurl.c              |  43 +++++
  src/video/SDL_egl.c                    |   8 +
  src/video/SDL_sysvideo.h               |   1 +
  src/video/SDL_video.c                  |   3 +
- 22 files changed, 999 insertions(+), 5 deletions(-)
+ 22 files changed, 1033 insertions(+), 5 deletions(-)
  create mode 100644 docs/README-sce.md
  create mode 100644 src/core/sce/SDL_sce.c
  create mode 100644 src/core/sce/SDL_sce.h
@@ -206,10 +206,10 @@ index ea4c0ff430..f66ef165d0 100644
        set(PTHREAD_LDFLAGS "")
 diff --git a/docs/README-sce.md b/docs/README-sce.md
 new file mode 100644
-index 0000000000..12060d2bb7
+index 0000000000..688416f0cc
 --- /dev/null
 +++ b/docs/README-sce.md
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,123 @@
 +PS4 and PS5
 +===========
 +SDL port for the Sony PlayStation 4 and 5, built with the homebrew SDKs. The
@@ -236,7 +236,7 @@ index 0000000000..12060d2bb7
 +SDL2main
 +--------
 +SDL2main provides `main()`; the program's `main()` becomes `SDL_main()`
-+(see `SDL_main.h`). On the PS4, before the program starts, it sets the XDG base
++(see `SDL_main.h`). Before the program starts, it sets the XDG base
 +directories that are not set already, and creates them:
 +
 +| Variable          | Folder              |
@@ -255,13 +255,20 @@ index 0000000000..12060d2bb7
 +homebrew shares. `/data` is not used, as it is not always mounted. Which
 +folder it is goes to the kernel log (`[SDL] XDG base directories in ...`).
 +
++On the PS5, `<folder>` is `/download0`, the title's download data: a package
++gets it by giving its size, in MiB, as `downloadDataSize` in its param.json.
++Otherwise it is `common_temp`, which all homebrew shares; the PS5 has no
++temporary data for homebrew. The user's `/user/home/` folder is not in a
++package's sandbox: what is written there is lost when the program exits. For
++a program started outside a package, the XDG base directories stay unset.
++
 +When the program exits, by returning from `main()` or calling `exit()`, it
 +goes back to the home screen (`sceSystemServiceLoadExec("exit", NULL)`),
 +after the `atexit()` handlers registered while it ran.
 +
-+On the PS4, with `SDL_MAIN_HANDLED` or without SDL2main, the program sets the XDG base
-+directories itself; `SDL_GetPrefPath()` fails when neither `XDG_DATA_HOME`
-+nor `HOME` is set.
++With `SDL_MAIN_HANDLED` or without SDL2main, the program sets the XDG base
++directories itself. On the PS4, `SDL_GetPrefPath()` fails when neither
++`XDG_DATA_HOME` nor `HOME` is set.
 +
 +Drivers
 +-------
@@ -319,8 +326,9 @@ index 0000000000..12060d2bb7
 +  | channel + / -              | PageUp, PageDown             |
 +  | previous channel           | Backspace                    |
 +* Filesystem: `SDL_GetBasePath()` is the program's folder (from `argv[0]`,
-+  else `/app0/` on the PS4 and `/data/` on the PS5); `SDL_GetPrefPath()` is in
-+  `$XDG_DATA_HOME` on the PS4, and in the user's `/user/home/` folder on the PS5.
++  else `/app0/`, the package's files, which are read-only, and on the PS5,
++  outside a package, `/data/`); `SDL_GetPrefPath()` is in
++  `$XDG_DATA_HOME`, else, on the PS5, in the user's `/user/home/` folder.
 +* Locale: the system language. `SDL_OpenURL()` opens the web browser.
 +
 +libSceAudioOut, libSceKeyboard and libSceImeDialog have no link stubs in the
@@ -362,7 +370,7 @@ index 64b8413c8c..8a9edb8080 100644
  
  /* Enable misc subsystem */
 diff --git a/include/SDL_hints.h b/include/SDL_hints.h
-index 6713d01fea..654450fd6d 100644
+index 6713d01fea..18aaf4ae23 100644
 --- a/include/SDL_hints.h
 +++ b/include/SDL_hints.h
 @@ -2237,6 +2237,9 @@ extern "C" {
@@ -710,10 +718,10 @@ index b5c9cbbe33..89a589d814 100644
  #endif
 diff --git a/src/filesystem/sce/SDL_sysfilesystem.c b/src/filesystem/sce/SDL_sysfilesystem.c
 new file mode 100644
-index 0000000000..b9d04c6059
+index 0000000000..d5103edd5e
 --- /dev/null
 +++ b/src/filesystem/sce/SDL_sysfilesystem.c
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,208 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -814,6 +822,10 @@ index 0000000000..b9d04c6059
 +    }
 +
 +#ifdef __PS5__
++    /* A package's own files, read-only; a program started outside one sees no eboot.bin there */
++    if (access(SCE_APP_FOLDER "eboot.bin", F_OK) == 0) {
++        return SDL_strdup(SCE_APP_FOLDER);
++    }
 +    return SDL_strdup("/data/");
 +#else
 +    if (access(SCE_APP_FOLDER, F_OK) == 0) {
@@ -832,7 +844,15 @@ index 0000000000..b9d04c6059
 +static int SCE_GetPrefRoot(char *path, size_t size)
 +{
 +#ifdef __PS5__
-+    int user_id = SCE_GetForegroundUser();
++    const char *dir = SDL_getenv("XDG_DATA_HOME"); /* set by SDL2main in a package */
++    int user_id;
++
++    if (dir && *dir) {
++        SDL_snprintf(path, size, "%s/", dir);
++        return 0;
++    }
++
++    user_id = SCE_GetForegroundUser();
 +
 +    if (user_id == SCE_USER_ID_INVALID) {
 +        SDL_strlcpy(path, "/data/", size);
@@ -1021,10 +1041,10 @@ index 0000000000..230e73a6b6
 +/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/main/sce/SDL_sce_main.c b/src/main/sce/SDL_sce_main.c
 new file mode 100644
-index 0000000000..47ec08e2f0
+index 0000000000..0e18c6b81b
 --- /dev/null
 +++ b/src/main/sce/SDL_sce_main.c
-@@ -0,0 +1,175 @@
+@@ -0,0 +1,204 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -1064,12 +1084,44 @@ index 0000000000..47ec08e2f0
 +extern int sceSystemServiceHideSplashScreen(void);
 +extern int sceSystemServiceLoadExec(const char *path, char *const argv[]);
 +
-+#ifdef __PS4__
-+
 +/* libkernel */
 +extern int sceKernelDebugOutText(int channel, const char *text);
 +extern int sceKernelIsInSandbox(void);
 +extern const char *sceKernelGetFsSandboxRandomWord(void);
++
++#define SCE_DOWNLOAD_DATA_FOLDER "/download0"
++
++/* Sets the XDG base directories that are not set already, and creates them */
++static void SCE_SetXdgDirs(const char *dir)
++{
++    static const char *const vars[][2] = {
++        { "XDG_CACHE_HOME", ".cache" },
++        { "XDG_CONFIG_HOME", ".config" },
++        { "XDG_DATA_HOME", ".data" },
++        { "XDG_STATE_HOME", ".state" },
++    };
++    char path[256];
++    size_t i;
++
++    for (i = 0; i < sizeof(vars) / sizeof(vars[0]); i++) {
++        if (getenv(vars[i][0])) {
++            continue;
++        }
++        snprintf(path, sizeof(path), "%s/%s", dir, vars[i][1]);
++        mkdir(path, 0755);
++        setenv(vars[i][0], path, 0);
++    }
++}
++
++/* Whether path is a folder. */
++static int SCE_IsFolder(const char *path)
++{
++    struct stat st;
++
++    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
++}
++
++#ifdef __PS4__
 +
 +/* libSceSysmodule */
 +extern int sceSysmoduleLoadModule(unsigned short id);
@@ -1097,31 +1149,8 @@ index 0000000000..47ec08e2f0
 +extern int sceAppContentTemporaryDataMount2(unsigned int option, SCE_AppContentMountPoint *mount_point);
 +
 +#define SCE_TEMP_DATA_FOLDER "/temp0"
-+#define SCE_DOWNLOAD_DATA_FOLDER "/download0"
 +
 +static SCE_AppContentMountPoint SCE_temp_data;
-+
-+/* Sets the XDG base directories that are not set already, and creates them */
-+static void SCE_SetXdgDirs(const char *dir)
-+{
-+    static const char *const vars[][2] = {
-+        { "XDG_CACHE_HOME", ".cache" },
-+        { "XDG_CONFIG_HOME", ".config" },
-+        { "XDG_DATA_HOME", ".data" },
-+        { "XDG_STATE_HOME", ".state" },
-+    };
-+    char path[256];
-+    size_t i;
-+
-+    for (i = 0; i < sizeof(vars) / sizeof(vars[0]); i++) {
-+        if (getenv(vars[i][0])) {
-+            continue;
-+        }
-+        snprintf(path, sizeof(path), "%s/%s", dir, vars[i][1]);
-+        mkdir(path, 0755);
-+        setenv(vars[i][0], path, 0);
-+    }
-+}
 +
 +/* Mounts the title's temporary data, which only games have, and returns 0 on success */
 +static int SCE_MountTempData(void)
@@ -1145,14 +1174,6 @@ index 0000000000..47ec08e2f0
 +    return err;
 +}
 +
-+/* Whether path is a folder. */
-+static int SCE_IsFolder(const char *path)
-+{
-+    struct stat st;
-+
-+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
-+}
-+
 +/* Uses download data, else temporary data, else the folder that all homebrew shares; /data may be missing */
 +static void SCE_InitXdgDirs(void)
 +{
@@ -1174,6 +1195,35 @@ index 0000000000..47ec08e2f0
 +    sceKernelDebugOutText(0, msg);
 +}
 +
++#else
++
++/*
++ * Uses the title's download data, which a package gets by giving its size,
++ * in MiB, as downloadDataSize in its param.json, else the folder that all
++ * homebrew shares; there is no temporary data, as the PS5 has no
++ * libSceAppContentUtil. The user's home folder that SDL_GetPrefPath() falls
++ * back to is not in a package's sandbox: what is written there is lost when
++ * the program exits. A program started outside a package keeps the XDG base
++ * directories unset, and its files in the user's home folder.
++ */
++static void SCE_InitXdgDirs(void)
++{
++    char dir[128];
++    char msg[192];
++
++    if (!sceKernelIsInSandbox()) {
++        return;
++    } else if (SCE_IsFolder(SCE_DOWNLOAD_DATA_FOLDER)) {
++        snprintf(dir, sizeof(dir), "%s", SCE_DOWNLOAD_DATA_FOLDER);
++    } else {
++        snprintf(dir, sizeof(dir), "/%s/common_temp", sceKernelGetFsSandboxRandomWord());
++    }
++    SCE_SetXdgDirs(dir);
++
++    snprintf(msg, sizeof(msg), "<118>[SDL] XDG base directories in %s\n", dir);
++    sceKernelDebugOutText(0, msg);
++}
++
 +#endif /* __PS4__ */
 +
 +/* Registered first, so it runs after the exit handlers of the program and of Mesa */
@@ -1186,9 +1236,8 @@ index 0000000000..47ec08e2f0
 +int main(int argc, char *argv[])
 +{
 +    atexit(SCE_ExitToHomeScreen);
-+#ifdef __PS4__
 +    SCE_InitXdgDirs(); /* for SDL_GetPrefPath() and the shader cache of Mesa */
-+#else
++#ifdef __PS5__
 +    sceSystemServiceHideSplashScreen();
 +#endif
 +
