@@ -1,0 +1,40 @@
+Subject: [PATCH] libcxx: temp_directory_path() on the PS4 and PS5
+
+The consoles have no /tmp, so ask libc for its folder instead.
+
+---
+--- a/libcxx/src/filesystem/operations.cpp
++++ b/libcxx/src/filesystem/operations.cpp
+@@ -11,7 +11,9 @@
+ #include <__utility/unreachable.h>
+ #include <array>
+ #include <climits>
++#include <cstdio>
+ #include <cstdlib>
++#include <cstring>
+ #include <filesystem>
+ #include <iterator>
+ #include <string_view>
+@@ -1016,6 +1018,9 @@ path __temp_directory_path(error_code* ec) {
+ #else
+   const char* env_paths[] = {"TMPDIR", "TMP", "TEMP", "TEMPDIR"};
+   const char* ret         = nullptr;
++#  if defined(__SCE__)
++  char tmp[L_tmpnam];
++#  endif
+ 
+   for (auto& ep : env_paths)
+     if ((ret = getenv(ep)))
+@@ -1025,6 +1030,12 @@ path __temp_directory_path(error_code* ec) {
+     ret = "/data/local/tmp";
+ #  else
+     ret = "/tmp";
++#    if defined(__SCE__)
++    if (tmpnam(tmp)) {
++      *strrchr(tmp, '/') = '\0';
++      ret                = tmp;
++    }
++#    endif
+ #  endif
+   }
+ 

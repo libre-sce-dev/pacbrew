@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-libcxx
 pkgver=20.1.8
-pkgrel=3
+pkgrel=4
 pkgdesc='LLVM C++ Standard Library'
 arch=('ps4' 'ps5')
 url='https://libcxx.llvm.org'
@@ -10,10 +10,12 @@ license=('Apache2')
 options=(!strip staticlibs)
 source=("https://github.com/llvm/llvm-project/releases/download/llvmorg-${pkgver}/llvm-project-${pkgver}.src.tar.xz"
 	'0001-filesystem-no-copy_file_range-before-FreeBSD-13.patch'
-	'0002-atomic-extern-C-around-sys-umtx.h.patch')
+	'0002-atomic-extern-C-around-sys-umtx.h.patch'
+	'0003-filesystem-temp_directory_path-on-the-consoles.patch')
 sha256sums=('6898f963c8e938981e6c4a302e83ec5beb4630147c7311183cf61069af16333d'
 	    '47f63ebff808f290191a98ad527124861982889c2525ede270400e64f4ee96d8'
-	    'cb590d15f56c4fd9b992c053456c9fc2636fc5bdf59e06df10809f5d24cf6c9d')
+	    'cb590d15f56c4fd9b992c053456c9fc2636fc5bdf59e06df10809f5d24cf6c9d'
+	    'e3392f0647c4ed39a8138e298bf9704e4d70b62a98ddf7c106e27012fdf26e0d')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
 
