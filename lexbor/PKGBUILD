@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/lexbor/lexbor/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('08ce3d18efdd09b8b3488779b97509f83cc181e09a5a4cd8162ac08d77266600')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

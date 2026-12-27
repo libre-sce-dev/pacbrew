@@ -11,8 +11,7 @@ source=("https://downloads.sourceforge.net/sourceforge/mpg123/mpg123-${pkgver}.t
 sha256sums=('e96ff1978a60511fa2e23c06bcd056d81f57e2a11de7d3dcbbaca71975fcb0ad')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
-depends=("${PLATFORM}-openlibm")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 build() {
     source "${TOOLCHAIN}"

@@ -10,7 +10,7 @@ license=('apache')
 options=(!strip !libtool staticlibs)
 source=( "https://github.com/leethomason/tinyxml2/archive/${pkgver}.tar.gz" )
 sha256sums=('5556deb5081fb246ee92afae73efd943c889cef0cafea92b0b82422d6a18f289')
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 groups=("${PLATFORM}-dev")
 
 build() {

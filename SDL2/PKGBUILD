@@ -14,12 +14,12 @@ source=("SDL::git+https://github.com/libsdl-org/SDL.git#tag=release-${pkgver}"
 	'0003-ps4-ps5-a-joystick-driver-for-the-DualShock-4-and-Du.patch'
 	'0004-ps4-ps5-a-video-driver-on-Mesa-OpenGL-OpenGL-ES-and-.patch')
 sha256sums=('SKIP'
-	    '5d2e5977435698559ed79d0a806cf05b952f5c777a0692b5d2d3cd0cb25a66da'
+	    '78d2863ad1163dd07ecc835a449832e41a5cca9c89e0a9eb956abff7846f1853'
 	    '6c42e19c986149b79f8367b12e3655946b497f7000e88c8f69d327c8eb602660'
 	    'df19090404479b3ea40881b815c52249f93280f892e136da4343c492aa112755'
 	    'd5662aa7dbd15814ec034d01fc5c31aa0a30a006a9e51d73b99493efc265c40f')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 # SDL loads the libraries of Mesa when a program asks for them
 optdepends=("${PLATFORM}-mesa: OpenGL, OpenGL ES and Vulkan")
 

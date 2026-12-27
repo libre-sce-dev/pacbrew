@@ -12,7 +12,7 @@ sha256sums=('8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-zlib" "${PLATFORM}-openssl" "${PLATFORM}-zstd")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd curl-$pkgver

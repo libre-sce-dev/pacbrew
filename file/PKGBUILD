@@ -10,7 +10,7 @@ url='https://www.darwinsys.com/file/'
 options=(!strip !libtool staticlibs)
 source=("https://astron.com/pub/file/file-$pkgver.tar.gz")
 sha256sums=('ed14656883b23a364b4057c05595d93252da9bc473d30106519519d0da141283')
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
+makedepends=("libre-sce-sdk")
 depends=("${PLATFORM}-zlib" "${PLATFORM}-xz" "${PLATFORM}-bzip2"
 	 "${PLATFORM}-zstd")
 groups=("${PLATFORM}-dev")

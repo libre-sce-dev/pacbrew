@@ -12,7 +12,7 @@ source=(https://github.com/libevent/libevent/releases/download/release-${pkgver}
 sha256sums=('f7e9383b8c0baa81b687e5b5eecc01beefaf1b19b64151d95ed61647fe7a315c')
 
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-zlib" "${PLATFORM}-openlibm")
+makedepends=("libre-sce-sdk" "${PLATFORM}-zlib")
 
 build() {
     source "${TOOLCHAIN}"

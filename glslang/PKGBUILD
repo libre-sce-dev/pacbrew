@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/KhronosGroup/glslang/archive/refs/tags/$pkgver.tar.gz")
 sha256sums=('68b6beb0d4575fdac61b0530a46a427993543124f751fd08954048b4bf6ec04e')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 depends=("${PLATFORM}-libcxx")
 
 build() {

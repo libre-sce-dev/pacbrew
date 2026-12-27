@@ -10,7 +10,7 @@ license=('GPL')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/sahlberg/libnfs/archive/libnfs-$pkgver.tar.gz")
 sha256sums=('7a8c39bed7678b84ac0ab4607b64b5ce44e14c1bbe463cc072314ff4e75754ae')
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 groups=("${PLATFORM}-dev")
 
 prepare() {

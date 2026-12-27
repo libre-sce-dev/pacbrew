@@ -11,7 +11,7 @@ source=("https://github.com/akheron/jansson/releases/download/v$pkgver/jansson-$
 sha256sums=('0c7114dc0b2d22a670724a1f95922029d7077c19dbf79a584cb8084d2f267f2f')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 build() {
     source "${TOOLCHAIN}"

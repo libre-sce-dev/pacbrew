@@ -18,7 +18,7 @@ sha256sums=('900d470eb6ba088dc30766054bd752fdf47cfd88c8bdf9ef6466b816b2e556e7'
 	    '627bb64dbb31d7f0346880f54e199bc3ac5b3b3c9693d82c7f231f181cda98cf')
 
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd libmicrodns-$_commit

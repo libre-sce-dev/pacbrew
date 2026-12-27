@@ -15,9 +15,9 @@ source=("https://github.com/libsdl-org/SDL/releases/download/release-${pkgver}/S
 sha256sums=('9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3'
 	    '808f06d8a8118e6da9525b1da7742f8a8088b1e4f6396a824fb6347ff11b6d00'
 	    '5bf8e497e7eb84d35182ab7c1a0daa39c92fff100e249e1e468cebabb6298731'
-	    'ba5559636db996335fa8e1983e7a5480c0a43dc4610a48a9f6b9e10c92ab8563')
+	    '4729539e7c911d01deebc7cd2db5b46cd52c2ede1bafbd340a8b8c7627d455a3')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd SDL3-${pkgver}

@@ -10,7 +10,7 @@ url="http://glm.g-truc.net"
 options=(!strip !libtool staticlibs)
 source=("https://github.com/g-truc/glm/archive/refs/tags/${pkgver}.tar.gz")
 sha256sums=('6775e47231a446fd086d660ecc18bcd076531cfedd912fbd66e576b118607001')
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 groups=("${PLATFORM}-dev")
 
 build() {

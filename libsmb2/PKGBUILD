@@ -10,7 +10,7 @@ license=('GPL')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/sahlberg/libsmb2/archive/refs/tags/libsmb2-$pkgver.tar.gz")
 sha256sums=('a9e59c2e0bf5fe1232142e2ae3a00697046a0201ce85ae5f80af714cc85dc66a')
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 groups=("${PLATFORM}-dev")
 
 prepare() {

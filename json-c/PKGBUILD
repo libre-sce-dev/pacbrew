@@ -12,8 +12,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/json-c/json-c/releases/download/json-c-${pkgver}-${_date}/json-c-${pkgver}.tar.gz")
 sha256sums=('37ad0249902e301bd9052bf712e511fcc6acff4ecaad4b5900aad9ce564e26de')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-openlibm")
-depends=("${PLATFORM}-sdk")
+depends=("libre-sce-sdk")
 
 build() {
     source "${TOOLCHAIN}"

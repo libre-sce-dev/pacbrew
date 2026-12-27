@@ -12,7 +12,7 @@ options=(!strip !libtool staticlibs)
 source=("libutp-$_commit.tar.gz::https://github.com/transmission/libutp/archive/$_commit.tar.gz")
 sha256sums=('9137af680cd9cae52444604528c0d3f84c82e79321615f507ef237fe086b5013')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

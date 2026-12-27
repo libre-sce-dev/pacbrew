@@ -12,8 +12,8 @@ source=("https://github.com/harfbuzz/harfbuzz/releases/download/$pkgver/harfbuzz
 sha256sums=('e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb')
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-freetype"
-	 "${PLATFORM}-libpng" "${PLATFORM}-openlibm" "${PLATFORM}-zlib")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+	 "${PLATFORM}-libpng" "${PLATFORM}-zlib")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

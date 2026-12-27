@@ -10,7 +10,7 @@ license=('BSD')
 options=(!strip !libtool staticlibs)
 source=("https://www.libssh2.org/download/libssh2-$pkgver.tar.gz")
 sha256sums=('d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7')
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 depends=("${PLATFORM}-openssl" "${PLATFORM}-zlib")
 groups=("${PLATFORM}-dev")
 

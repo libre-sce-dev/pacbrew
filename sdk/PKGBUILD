@@ -1,15 +1,14 @@
 source ../platform.sh
 
-pkgname=${PLATFORM}-sdk
+pkgname=libre-sce-sdk
 pkgver=r2.gf28cf31
 pkgrel=1
-pkgdesc="An SDK for ${CARCH^^} ${PLATFORM#*-}"
-arch=('ps4' 'ps5')
+pkgdesc='An SDK for PS4 and PS5 homebrew'
+arch=('any')
 url='https://github.com/libre-sce-dev/sdk'
 license=('GPL-3.0-or-later')
 source=("libre-sce-sdk::git+${url}.git")
 sha256sums=('SKIP')
-groups=("${PLATFORM}-dev")
 options=(!strip staticlibs)
 
 pkgver() {
@@ -18,9 +17,9 @@ pkgver() {
 }
 
 build() {
-    make -C libre-sce-sdk PLATFORM=${PLATFORM}
+    make -C libre-sce-sdk
 }
 
 package() {
-    make -C libre-sce-sdk PLATFORM=${PLATFORM} install DESTDIR="${pkgdir}/${SDK}"
+    make -C libre-sce-sdk DESTDIR="${pkgdir}/${SDK}" install
 }

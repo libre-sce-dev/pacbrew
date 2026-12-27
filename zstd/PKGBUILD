@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=(https://github.com/facebook/zstd/releases/download/v${pkgver}/zstd-${pkgver}.tar.gz)
 sha256sums=('2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 build() {
     source "${TOOLCHAIN}"

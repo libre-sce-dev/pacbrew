@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("git+https://github.com/LuaJIT/LuaJIT.git#commit=b82d612fe6d4d9901e63cb9fb9d7ddd201b03180")
 sha256sums=('SKIP')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 prepare() {
     cd LuaJIT

@@ -11,8 +11,7 @@ source=("$url/archive/$pkgver.tar.gz")
 sha256sums=('ee479ccbae4a8387ab696e6f21a481bd83fe3881471cafa81b4ae59d7d3aed43')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
-depends=("${PLATFORM}-openlibm")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 build() {
     source "${TOOLCHAIN}"

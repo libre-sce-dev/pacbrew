@@ -44,7 +44,7 @@ index e45b53e209..4fdf021cd2 100644
  
  # Don't mistake osx for unix
 -if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS)
-+if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS AND NOT PS4 AND NOT PS5)
++if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS AND NOT ORBIS AND NOT PROSPERO)
    set(UNIX_SYS ON)
  else()
    set(UNIX_SYS OFF)
@@ -53,7 +53,7 @@ index e45b53e209..4fdf021cd2 100644
  endif()
  
 -if(UNIX_SYS OR ANDROID)
-+if(UNIX_SYS OR ANDROID OR PS4 OR PS5)
++if(UNIX_SYS OR ANDROID OR ORBIS OR PROSPERO)
    set(SDL_CLOCK_GETTIME_ENABLED_BY_DEFAULT ON)
  else()
    set(SDL_CLOCK_GETTIME_ENABLED_BY_DEFAULT OFF)
@@ -61,7 +61,7 @@ index e45b53e209..4fdf021cd2 100644
    set(SDL_LOADSO_ENABLED_BY_DEFAULT OFF)
  endif()
  
-+if(PS4 OR PS5)
++if(ORBIS OR PROSPERO)
 +  set(SDL_SHARED_ENABLED_BY_DEFAULT OFF)
 +endif()
 +
@@ -73,7 +73,7 @@ index e45b53e209..4fdf021cd2 100644
  set_option(SDL_RENDER_METAL        "Enable the Metal render driver" ${APPLE})
  set_option(SDL_VIVANTE             "Use Vivante EGL video driver" ${UNIX_SYS})
 -dep_option(SDL_VULKAN              "Enable Vulkan support" ON "ANDROID OR APPLE OR LINUX OR WINDOWS" OFF)
-+dep_option(SDL_VULKAN              "Enable Vulkan support" ON "ANDROID OR APPLE OR LINUX OR WINDOWS OR PS4 OR PS5" OFF)
++dep_option(SDL_VULKAN              "Enable Vulkan support" ON "ANDROID OR APPLE OR LINUX OR WINDOWS OR ORBIS OR PROSPERO" OFF)
  set_option(SDL_METAL               "Enable Metal support" ${APPLE})
  set_option(SDL_KMSDRM              "Use KMS DRM video driver" ${UNIX_SYS})
  dep_option(SDL_KMSDRM_SHARED       "Dynamically load KMS DRM support" ON "SDL_KMSDRM" OFF)
@@ -82,7 +82,7 @@ index e45b53e209..4fdf021cd2 100644
      if(HAVE_LIBM)
        set(CMAKE_REQUIRED_LIBRARIES)
 -      if(NOT VITA)
-+      if(NOT VITA AND NOT PS4 AND NOT PS5)
++      if(NOT VITA AND NOT ORBIS AND NOT PROSPERO)
          list(APPEND EXTRA_LIBS m)
        endif()
      endif()
@@ -90,7 +90,7 @@ index e45b53e209..4fdf021cd2 100644
    CheckPTHREAD()
    CheckLibUnwind()
  
-+elseif(PS4 OR PS5)
++elseif(ORBIS OR PROSPERO)
 +  if(NOT SDL_LOADSO)
 +    message(FATAL_ERROR "SDL_LOADSO is required on the PS4 and PS5")
 +  endif()
@@ -100,7 +100,7 @@ index e45b53e209..4fdf021cd2 100644
 +  file(GLOB SCE_MAIN_SOURCES ${SDL2_SOURCE_DIR}/src/main/sce/*.c)
 +  list(APPEND SDLMAIN_SOURCES ${SCE_MAIN_SOURCES})
 +  list(APPEND EXTRA_LIBS ScePad SceUserService SceSystemService)
-+  if(PS4) # the SDK has no stubs for the other libraries, they are loaded when used
++  if(ORBIS) # the SDK has no stubs for the other libraries, they are loaded when used
 +    list(APPEND EXTRA_LIBS SceSysmodule SceAppContent)
 +  else()
 +    list(APPEND EXTRA_LIBS SceAudioOut SceKeyboard SceImeDialog)
@@ -181,9 +181,9 @@ index e45b53e209..4fdf021cd2 100644
    # Build SDLmain
    add_library(SDL2main STATIC ${SDLMAIN_SOURCES})
    add_dependencies(SDL2main sdl_headers_copy)
-+  if(PS4)
++  if(ORBIS)
 +    target_link_libraries(SDL2main PUBLIC SceAppContent SceSystemService SceSysmodule)
-+  elseif(PS5)
++  elseif(PROSPERO)
 +    target_link_libraries(SDL2main PUBLIC SceSystemService)
 +  endif()
    # alias target for in-tree builds
@@ -197,7 +197,7 @@ index ea4c0ff430..f66ef165d0 100644
      elseif(LINUX)
        set(PTHREAD_CFLAGS "-D_REENTRANT")
        set(PTHREAD_LDFLAGS "-pthread")
-+    elseif(PS4 OR PS5)
++    elseif(ORBIS OR PROSPERO)
 +      # pthreads are in libkernel, which every program links
 +      set(PTHREAD_CFLAGS "-D_REENTRANT -D_THREAD_SAFE")
 +      set(PTHREAD_LDFLAGS "")
@@ -225,7 +225,7 @@ index 0000000000..688416f0cc
 +--------
 +With the SDK installed, for the PS4 (on the PS5 the file is `toolchain/prospero.sh`):
 +```
-+   source "${PS4_HOMEBREW_SDK}/toolchain/orbis.sh"
++   source "${LIBRE_SCE_SDK}/toolchain/orbis.sh"
 +   ${CMAKE} -S. -Bbuild -DCMAKE_BUILD_TYPE=Release
 +   ${MAKE} -C build
 +   ${MAKE} -C build install DESTDIR="${SYSROOT}"

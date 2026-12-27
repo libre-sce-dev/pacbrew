@@ -9,8 +9,7 @@ arch=('ps4' 'ps5')
 license=('MIT AND BSD-3-Clause AND SGI-B-2.0')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-openlibm"
-	     "${PLATFORM}-zlib" "${PLATFORM}-zstd")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-zlib" "${PLATFORM}-zstd")
 
 source=("https://mesa.freedesktop.org/archive/mesa-${pkgver}.tar.xz"
 	'0001-build-util-support-the-PS4-and-the-PS5.patch'

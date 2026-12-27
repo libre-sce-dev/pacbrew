@@ -13,7 +13,7 @@ source=(https://code.videolan.org/videolan/libplacebo/-/archive/v${pkgver}/libpl
 sha256sums=('3bf5d72786682c194387c33d563872f6bfe202a9816f9dde6535a31a9b2e0d74'
 	    '40cffad2036aa7b478d7d5f3cf462a13e7fa398aa321bbaa061d4a3117469acc')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-mesa"
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx" "${PLATFORM}-mesa"
 	    "${PLATFORM}-vulkan-headers" "${PLATFORM}-glslang"
 	    "${PLATFORM}-sdl2" "${PLATFORM}-sdl2_image")
 

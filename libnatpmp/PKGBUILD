@@ -12,7 +12,7 @@ source=("https://miniupnp.tuxfamily.org/files/libnatpmp-$pkgver.tar.gz")
 sha256sums=('0684ed2c8406437e7519a1bd20ea83780db871b3a3a5d752311ba3e889dbfc70')
 
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 build() {
     source "${TOOLCHAIN}"

@@ -10,7 +10,7 @@ license=('LGPL')
 source=("https://ftp.osuosl.org/pub/gnu/libmicrohttpd/libmicrohttpd-$pkgver.tar.gz")
 sha256sums=('a89e09fc9b4de34dde19f4fcb4faaa1ce10299b9908db1132bbfa1de47882b94')
 options=(!strip !libtool staticlibs)
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 groups=("${PLATFORM}-dev")
 
 build() {

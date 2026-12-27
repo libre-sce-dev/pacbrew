@@ -12,8 +12,8 @@ source=("https://github.com/GNOME/libxml2/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('bb01bd9ac9a7403f9706816fd6d3e7888041d32b0211075feb20e755d2a9f29d')
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-xz" "${PLATFORM}-zlib"
-	 "${PLATFORM}-libiconv" "${PLATFORM}-openlibm")
-makedepends=("${PLATFORM}-sdk")
+	 "${PLATFORM}-libiconv")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     source "${TOOLCHAIN}"

@@ -12,7 +12,7 @@ source=("https://github.com/nih-at/libzip/releases/download/v${pkgver}/libzip-${
 sha256sums=('c40062022a1963c80573d48f6070792297cecd7c6bffe3aefcac0d8b9bee8913')
 
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 depends=("${PLATFORM}-zlib" "${PLATFORM}-bzip2" "${PLATFORM}-zstd"
 	 "${PLATFORM}-xz" "${PLATFORM}-openssl")
 

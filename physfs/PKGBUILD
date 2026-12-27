@@ -13,7 +13,7 @@ source=("https://github.com/icculus/physfs/archive/refs/tags/release-$pkgver.tar
 sha256sums=('1991500eaeb8d5325e3a8361847ff3bf8e03ec89252b7915e1f25b3f8ab5d560'
 	    '32369181f5cc57080d494aec198b09cf14249f8c0d7008d671f9c6f5bcefd73b')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd physfs-release-$pkgver

@@ -11,7 +11,7 @@ options=(!strip libtool staticlibs)
 source=("https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('a63c6efc6f611e46aa83d65947398d548a718d3a32075e7b2238a930b3a42ced')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 build() {
     source "${TOOLCHAIN}"

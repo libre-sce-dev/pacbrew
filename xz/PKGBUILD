@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/tukaani-project/xz/releases/download/v${pkgver}/xz-${pkgver}.tar.xz")
 sha256sums=('753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd xz-$pkgver

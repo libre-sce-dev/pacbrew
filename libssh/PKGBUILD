@@ -18,7 +18,7 @@ sha256sums=('49560f677d96e3706a904ac2de1116e25f3680937d51e5c92198fcba4a1c1e9f'
 	   'be79b1aca2990896aa25a9e64aa8476752171b91d1ea0ec22a96dfe993b71c3f')
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-zlib" "${PLATFORM}-openssl")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd "${srcdir}/libssh-${pkgver}"

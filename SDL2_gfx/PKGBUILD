@@ -10,7 +10,7 @@ license=(zlib)
 source=("https://www.ferzkopp.net/Software/SDL2_gfx/SDL2_gfx-${pkgver}.tar.gz")
 sha256sums=('63e0e01addedc9df2f85b93a248f06e8a04affa014a835c2ea34bfe34e576262')
 options=(!strip !libtool staticlibs)
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 depends=("${PLATFORM}-sdl2")
 groups=("${PLATFORM}-dev")
 

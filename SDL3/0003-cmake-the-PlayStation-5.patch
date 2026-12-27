@@ -31,20 +31,20 @@ index 90b368d..460225f 100644
  SDL_DetectCMakePlatform()
  
 +# properties first: they include the internal reference that ff_get_buffer() sets up
-+if(NOT PS5)
++if(NOT PROSPERO)
 +  include(CheckCSourceCompiles)
 +  check_c_source_compiles("#ifndef __PROSPERO__
 +#error not the PS5
 +#endif
 +int main(void) { return 0; }" SDL_TARGET_IS_PS5)
 +  if(SDL_TARGET_IS_PS5)
-+    set(PS5 TRUE)
++    set(PROSPERO TRUE)
 +  endif()
 +endif()
 +
  # Don't mistake macOS for unix
 -if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS)
-+if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS AND NOT PS5)
++if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS AND NOT PROSPERO)
    set(UNIX_SYS ON)
  else()
    set(UNIX_SYS OFF)
@@ -52,7 +52,7 @@ index 90b368d..460225f 100644
    set_option(VIDEO_VITA_PVR  "Build with PSVita PVR gles/gles2 support" OFF)
  endif()
  
-+if(PS5)
++if(PROSPERO)
 +  # Annex-B streams with out-of-band parameter sets: put them in front once, if they are missing
 +  set(SDL_DIALOG           OFF)
 +  set(SDL_HIDAPI           OFF)
@@ -65,7 +65,7 @@ index 90b368d..460225f 100644
    CheckPTHREAD()
    CheckLibUnwind()
  
-+elseif(PS5)
++elseif(PROSPERO)
 +  # $HOME is not set: use the parent of $XDG_DATA_HOME, otherwise /download0 or /data.
 +  sdl_glob_sources(
 +    "${SDL3_SOURCE_DIR}/src/core/ps5/*.c"
@@ -162,7 +162,7 @@ index 90b368d..460225f 100644
    endif()
  endif()
 -if(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
-+if(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU AND NOT PS5)
++if(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU AND NOT PROSPERO)
    sdl_sources(${SDL3_SOURCE_DIR}/src/dialog/unix/SDL_zenitymessagebox.h)
    sdl_sources(${SDL3_SOURCE_DIR}/src/dialog/unix/SDL_zenitymessagebox.c)
  endif()
@@ -175,7 +175,7 @@ index bd49d30..0f2c2a1 100644
    endif()
  
 -  if(UNIX AND NOT (ANDROID OR APPLE OR EMSCRIPTEN OR HAIKU OR RISCOS))
-+  if(UNIX AND NOT (ANDROID OR APPLE OR EMSCRIPTEN OR HAIKU OR RISCOS OR PS5))
++  if(UNIX AND NOT (ANDROID OR APPLE OR EMSCRIPTEN OR HAIKU OR RISCOS OR PROSPERO))
      if(NOT (HAVE_X11 OR HAVE_WAYLAND))
        if(NOT SDL_UNIX_CONSOLE_BUILD)
          message(FATAL_ERROR

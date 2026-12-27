@@ -17,10 +17,7 @@ depends=("${PLATFORM}-zlib" "${PLATFORM}-openssl" "${PLATFORM}-freetype"
 	 "${PLATFORM}-libfribidi" "${PLATFORM}-harfbuzz" "${PLATFORM}-libass"
 	 "${PLATFORM}-dav1d"
 	 "${PLATFORM}-bzip2" "${PLATFORM}-curl" "${PLATFORM}-libiconv" "${PLATFORM}-xz")
-makedepends=("${PLATFORM}-sdk")
-if [[ "${PLATFORM}" = *-homebrew ]]; then
-    makedepends+=("${PLATFORM}-mesa" "${PLATFORM}-vulkan-headers")
-fi
+makedepends=("libre-sce-sdk" "${PLATFORM}-mesa" "${PLATFORM}-vulkan-headers")
 
 prepare() {
     cd FFmpeg-n$pkgver
@@ -31,11 +28,6 @@ prepare() {
 build() {
     source "${TOOLCHAIN}"
     cd FFmpeg-n$pkgver
-
-    local opts=()
-    if [[ "${PLATFORM}" = *-homebrew ]]; then # payloads have no access to the GPU and the video decoder
-	opts+=(--enable-videodec2 --enable-vulkan)
-    fi
 
     ./configure \
 	--prefix="${PREFIX}" --enable-cross-compile \
@@ -50,7 +42,7 @@ build() {
 	--enable-libdav1d \
 	--cc="${CC}" --cxx="${CXX}" --nm="${NM}" --strip="${STRIP}" \
 	--ar="${AR}" --ranlib="${RANLIB}" --pkg-config="${PKG_CONFIG}" \
-	"${opts[@]}"
+	--enable-videodec2 --enable-vulkan
     ${MAKE}
 }
 

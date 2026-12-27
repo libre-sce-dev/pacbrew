@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/miniupnp/miniupnp/releases/download/miniupnpc_${pkgver//./_}/miniupnpc-${pkgver}.tar.gz")
 sha256sums=('b9a1e57233216c5f62572de6d628e73e910f50cdb71e9c0eb89b169ce154d256')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd miniupnpc-${pkgver}

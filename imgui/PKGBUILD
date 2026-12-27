@@ -20,7 +20,7 @@ sha256sums=('6e62c87252e6b3725ba478a1c04dc604aa0aaeec78fedcf4011f1e52548f4cc9'
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-sdl2")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 prepare() {
     cp CMakeLists.v${pkgver}-${pkgrel}.txt        imgui-${pkgver}/CMakeLists.txt

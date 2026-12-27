@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/libarchive/libarchive/releases/download/v${pkgver}/libarchive-${pkgver}.tar.gz")
 sha256sums=('900fe9fc7237c2b04f090f3c3648de8fe597525771f5035016537ce2d667d12b')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-bzip2" "${PLATFORM}-zlib"
+makedepends=("libre-sce-sdk" "${PLATFORM}-bzip2" "${PLATFORM}-zlib"
 	     "${PLATFORM}-zstd" "${PLATFORM}-xz" "${PLATFORM}-lz4"
 	     "${PLATFORM}-libiconv" "${PLATFORM}-expat")
 

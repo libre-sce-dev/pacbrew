@@ -16,8 +16,8 @@ groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-ffmpeg" "${PLATFORM}-libplacebo" "${PLATFORM}-libass"
 	 "${PLATFORM}-sdl2" "${PLATFORM}-mesa" "${PLATFORM}-luajit"
 	 "${PLATFORM}-curl" "${PLATFORM}-libarchive" "${PLATFORM}-libjpeg-turbo"
-	 "${PLATFORM}-libiconv" "${PLATFORM}-openlibm" "${PLATFORM}-zlib")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+	 "${PLATFORM}-libiconv" "${PLATFORM}-zlib")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 prepare() {
     cd "${srcdir}/mpv-${pkgver}"

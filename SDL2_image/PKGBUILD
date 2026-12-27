@@ -13,7 +13,7 @@ source=("https://github.com/libsdl-org/SDL_image/releases/download/release-${pkg
 sha256sums=('393f5efb50536ec13ca4f4affb69cc9966d3c3f969e6c5e701faddf9f9785381'
 	    '7500009f7eb5ea51b9882bbf77856ce09f3a1739f8a443d554c4cba824b06389')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
+makedepends=("libre-sce-sdk")
 depends=("${PLATFORM}-sdl2"
 	 "${PLATFORM}-libpng"
 	 "${PLATFORM}-libjpeg-turbo"

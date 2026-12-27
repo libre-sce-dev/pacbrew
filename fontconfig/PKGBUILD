@@ -12,7 +12,7 @@ source=("https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fon
 sha256sums=('95013637eff5f81d4871dd16cd098c273264c16d0f9f0b27cc43b81b2794bee3')
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-freetype" "${PLATFORM}-expat")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 build() {
     source "${TOOLCHAIN}"

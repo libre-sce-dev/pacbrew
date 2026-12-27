@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ps4-homebrew, ps5-homebrew, ps4-payload, ps5-payload]
+        platform: [ps4, ps5]
 
     steps:
     - name: Install prerequisites
@@ -79,7 +79,7 @@ jobs:
         LLVM_CONFIG: llvm-config-21
 
     - name: Bundle packages
-      run: tar czf ${{ matrix.platform }}-dev.tar.gz -C / opt/${{ matrix.platform }}-sdk
+      run: tar czf ${{ matrix.platform }}-dev.tar.gz -C / opt/libre-sce-sdk
 
     - name: Upload packages
       uses: actions/upload-artifact@v4

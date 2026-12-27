@@ -11,8 +11,7 @@ source=("https://downloads.sourceforge.net/modplug-xmms/libmodplug-${pkgver}.tar
 sha256sums=('457ca5a6c179656d66c01505c0d95fafaead4329b9dbaa0f997d00a3508ad9de')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
-depends=("${PLATFORM}-openlibm")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-libcxx")
+makedepends=("libre-sce-sdk" "${PLATFORM}-libcxx")
 
 prepare() {
     cd libmodplug-$pkgver

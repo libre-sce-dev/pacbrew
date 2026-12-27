@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("${url}/releases/download/release-${pkgver}/SDL2_mixer-${pkgver}.tar.gz")
 sha256sums=('938dff531d00ace2296557a6599abe6f34599e2f34f0a4a08a397e2ccac8b8f7')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-sdl2")
+makedepends=("libre-sce-sdk" "${PLATFORM}-sdl2")
 
 build() {
     source "${TOOLCHAIN}"
@@ -30,7 +30,7 @@ package() {
     ${MAKE} install
 
     # Provide SDL2_mixer::SDL2_mixer too, as SDL2's own config does for static-only builds
-    cat >> "${DESTDIR}/usr/lib/cmake/SDL2_mixer/sdl2_mixer-config.cmake" <<'CMAKE_EOF'
+    cat >> "${DESTDIR}${PREFIX}/lib/cmake/SDL2_mixer/sdl2_mixer-config.cmake" <<'CMAKE_EOF'
 
 if(TARGET SDL2_mixer::SDL2_mixer-static AND NOT TARGET SDL2_mixer::SDL2_mixer)
   add_library(SDL2_mixer::SDL2_mixer ALIAS SDL2_mixer::SDL2_mixer-static)

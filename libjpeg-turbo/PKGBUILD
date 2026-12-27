@@ -10,7 +10,7 @@ license=('IJG')
 options=(!strip !libtool staticlibs)
 source=("https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/${pkgver}/libjpeg-turbo-${pkgver}.tar.gz")
 sha256sums=('c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f')
-makedepends=("${PLATFORM}-sdk" "${PLATFORM}-openlibm")
+makedepends=("libre-sce-sdk")
 groups=("${PLATFORM}-dev")
 
 build() {

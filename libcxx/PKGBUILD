@@ -15,7 +15,7 @@ sha256sums=('6898f963c8e938981e6c4a302e83ec5beb4630147c7311183cf61069af16333d'
 	    '47f63ebff808f290191a98ad527124861982889c2525ede270400e64f4ee96d8'
 	    'cb590d15f56c4fd9b992c053456c9fc2636fc5bdf59e06df10809f5d24cf6c9d')
 groups=("${PLATFORM}-dev")
-makedepends=("${PLATFORM}-sdk")
+makedepends=("libre-sce-sdk")
 
 prepare() {
     cd llvm-project-$pkgver.src
@@ -30,10 +30,6 @@ build() {
     cd llvm-project-$pkgver.src
 
     local target=$(${CC} -dumpmachine)
-    local opts=()
-    if [[ "${PLATFORM}" = *-payload ]]; then # the kernel does not know where payloads are
-	opts+=(-DLIBUNWIND_IS_BAREMETAL=YES)
-    fi
 
     ${CMAKE} -S runtimes -B build \
 	     -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
@@ -72,8 +68,7 @@ build() {
 	     -DCOMPILER_RT_BUILD_CTX_PROFILE=OFF \
 	     -DCOMPILER_RT_BUILD_ORC=OFF \
 	     -DCOMPILER_RT_BUILD_LIBFUZZER=OFF \
-	     -DCOMPILER_RT_BUILD_GWP_ASAN=OFF \
-	     "${opts[@]}"
+	     -DCOMPILER_RT_BUILD_GWP_ASAN=OFF
     ${MAKE} -C build
 }
 
