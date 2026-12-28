@@ -30,7 +30,7 @@ index 90b368d..460225f 100644
  # Get the platform
  SDL_DetectCMakePlatform()
  
-+# properties first: they include the internal reference that ff_get_buffer() sets up
++# The PlayStation 5 (the SDK's toolchain sets PROSPERO): FreeBSD with drivers of its own.
 +if(NOT PROSPERO)
 +  include(CheckCSourceCompiles)
 +  check_c_source_compiles("#ifndef __PROSPERO__
@@ -53,7 +53,7 @@ index 90b368d..460225f 100644
  endif()
  
 +if(PROSPERO)
-+  # Annex-B streams with out-of-band parameter sets: put them in front once, if they are missing
++  # No file dialogs, no USB HID devices (controllers are read through libScePad).
 +  set(SDL_DIALOG           OFF)
 +  set(SDL_HIDAPI           OFF)
 +endif()
@@ -66,7 +66,7 @@ index 90b368d..460225f 100644
    CheckLibUnwind()
  
 +elseif(PROSPERO)
-+  # $HOME is not set: use the parent of $XDG_DATA_HOME, otherwise /download0 or /data.
++  # The PlayStation 5: the system's own video, audio and input, POSIX for the rest.
 +  sdl_glob_sources(
 +    "${SDL3_SOURCE_DIR}/src/core/ps5/*.c"
 +    "${SDL3_SOURCE_DIR}/src/core/ps5/*.h"
@@ -148,7 +148,7 @@ index 90b368d..460225f 100644
 +  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/timer/unix/*.c")
 +  set(HAVE_SDL_TIMERS TRUE)
 +
-+  # The folder of argv[0] if it has one, otherwise /app0/, otherwise the current folder.
++  # The SDK's crt only initializes the system modules that the program itself links.
 +  if(TARGET SDL3-shared)
 +    list(REMOVE_DUPLICATES PS5_SYSTEM_MODULES)
 +    target_link_libraries(SDL3-shared INTERFACE ${PS5_SYSTEM_MODULES})
@@ -189,7 +189,7 @@ index 7963149..f2c13ab 100644
  
 +#if defined(__PROSPERO__)
 +
-+/* SDL2main may set $XDG_DATA_HOME up before main(), otherwise use /download0. */
++/* A preprocessor macro that is only defined if compiling for the PlayStation 5 (a FreeBSD system too). */
 +#define SDL_PLATFORM_PS5 1
 +#endif
 +

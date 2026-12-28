@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/icculus/physfs/archive/refs/tags/release-$pkgver.tar.gz"
 	'0001-the-base-user-and-preference-directories-on-the-consoles.patch')
 sha256sums=('1991500eaeb8d5325e3a8361847ff3bf8e03ec89252b7915e1f25b3f8ab5d560'
-	    '32369181f5cc57080d494aec198b09cf14249f8c0d7008d671f9c6f5bcefd73b')
+	    '6ac055010de50a5534209df6b95008a86f1486db05dc83bf806b2cc8f5e516f5')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
 

@@ -36,7 +36,7 @@ index 7ba5e10..4a4090b 100644
          retval = getUserDirByUID();
  
 +    #if defined(PHYSFS_PLATFORM_SCE)
-+    /* Takes 'pts' out of the list with every earlier one, whose pictures won't come any more. */
++    /* $HOME is not set: use the parent of $XDG_DATA_HOME, otherwise /download0 or /data. */
 +    if (retval == NULL)
 +    {
 +        struct stat statbuf;
@@ -88,7 +88,7 @@ index 10d93a7..5c9a1ee 100644
 -    #if defined(PHYSFS_PLATFORM_FREEBSD)
 +    #if defined(PHYSFS_PLATFORM_SCE)
 +    {
-+        /* A picture's timestamp: what the decoder gives back, else the smallest outstanding one. */
++        /* The folder of argv[0] if it has one, otherwise /app0/, otherwise the current folder. */
 +        char dirname[PATH_MAX];
 +        struct stat st;
 +
@@ -125,7 +125,7 @@ index 10d93a7..5c9a1ee 100644
      size_t len = 0;
  
 +    #if defined(PHYSFS_PLATFORM_SCE)
-+    /* not one that was sent: a layout this code does not know, unless it has worked before */
++    /* SDL2main may set $XDG_DATA_HOME up before main(), otherwise use /download0. */
 +    if (!envr)
 +    {
 +        struct stat st;

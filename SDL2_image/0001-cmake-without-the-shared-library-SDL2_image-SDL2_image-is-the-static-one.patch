@@ -31,7 +31,7 @@ diff --git a/sdl2_image-config.cmake.in b/sdl2_image-config.cmake.in
      )
  endif()
  
-+# before the first picture: try again from the keyframe
++# Without the shared library, SDL2_image::SDL2_image is the static one.
 +if(NOT TARGET SDL2_image::SDL2_image)
 +    add_library(SDL2_image::SDL2_image ALIAS SDL2_image::SDL2_image-static)
 +endif()

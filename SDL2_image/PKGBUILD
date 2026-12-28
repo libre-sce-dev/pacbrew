@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/libsdl-org/SDL_image/releases/download/release-${pkgver}/SDL2_image-${pkgver}.tar.gz"
 	"0001-cmake-without-the-shared-library-SDL2_image-SDL2_image-is-the-static-one.patch")
 sha256sums=('393f5efb50536ec13ca4f4affb69cc9966d3c3f969e6c5e701faddf9f9785381'
-	    '7500009f7eb5ea51b9882bbf77856ce09f3a1739f8a443d554c4cba824b06389')
+	    'a9d5295ee5b41099c56420b94c8af77286f18776e873d275f37347a9ee0a00a6')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
 depends=("${PLATFORM}-sdl2"

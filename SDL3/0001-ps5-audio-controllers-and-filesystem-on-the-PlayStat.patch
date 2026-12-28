@@ -94,7 +94,7 @@ index 0000000..f5475bd
 +#include "../SDL_sysaudio.h"
 +#include "../../core/ps5/SDL_ps5.h"
 +
-+/* The decoder gives no pictures: AVERROR(EAGAIN) to carry on, AVERROR_EXTERNAL to give up. */
++/* 48 kHz, mono or stereo, 16-bit or float, in blocks of a multiple of 256 frames (256 to 2048). */
 +
 +struct SDL_PrivateAudioData
 +{
@@ -176,7 +176,7 @@ index 0000000..f5475bd
 +
 +static bool PS5AUDIO_Init(SDL_AudioDriverImpl *impl)
 +{
-+    /* A decode failure: AVERROR(EAGAIN) to carry on, or an error to give up. */
++    /* An error here mostly means that it is initialized already; sceAudioOutOpen reports any other. */
 +    sceAudioOutInit();
 +
 +    impl->OpenDevice = PS5AUDIO_OpenDevice;
@@ -279,7 +279,7 @@ index 0000000..de1cf88
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
 +
-+/* Builds the access unit in the decoder's input buffer, with only the NAL units it needs. */
++/* The PS5 system functions SDL calls, which the SDK has no headers for. */
 +
 +#ifndef SDL_ps5_h_
 +#define SDL_ps5_h_
@@ -784,7 +784,7 @@ index 0000000..6767389
 +
 +#ifdef SDL_JOYSTICK_PS5
 +
-+/* the next buffer in turn: the decoder may still read the most recent ones */
++/* One controller per logged-in user, in the user's slot (the player index). */
 +
 +#include "../SDL_sysjoystick.h"
 +#include "../SDL_joystick_c.h"
@@ -968,7 +968,7 @@ index 0000000..6767389
 +
 +static SDL_GUID PS5_JoystickGetDeviceGUID(int device_index)
 +{
-+    /* the stream ended with the decoder failing: the software decoder may make something of it */
++    /* A DualSense, with SDL's own signature so that no other driver's mapping is taken for it. */
 +    return SDL_CreateJoystickGUID(SDL_HARDWARE_BUS_UNKNOWN, USB_VENDOR_SONY, USB_PRODUCT_SONY_DS5, 0,
 +                                  "Sony", "PS5 Controller", 'p', 0);
 +}

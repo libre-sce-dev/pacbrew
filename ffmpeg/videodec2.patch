@@ -113,7 +113,7 @@ index 0000000..2acac73
 + * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 + */
 +
-+/* Without the shared library, SDL2_image::SDL2_image is the static one. */
++/* @file H.264 / HEVC decoding with the console's libSceVideodec2, which is the same on PS4 and PS5. */
 +
 +#include "config.h"
 +
@@ -247,7 +247,7 @@ index 0000000..2acac73
 +static_assert(sizeof(SceVideodec2InputData)         == 0x30, "input size");
 +static_assert(sizeof(SceVideodec2FrameBuffer)       == 0x20, "frame size");
 +static_assert(sizeof(SceVideodec2OutputInfo)        == 0x38, "output size");
-+/* 48 kHz, mono or stereo, 16-bit or float, in blocks of a multiple of 256 frames (256 to 2048). */
++/* The start of SceVideodec2AvcPictureInfo (0x78 bytes) and SceVideodec2HevcPictureInfo (0xb8). */
 +typedef struct VD2PictureInfo {
 +    uint64_t this_size;
 +    uint8_t  is_valid;
@@ -266,7 +266,7 @@ index 0000000..2acac73
 +#define SCE_VIDEODEC2_CODEC_AVC   1
 +#define SCE_VIDEODEC2_CODEC_HEVC  0x000ee049
 +
-+/* An error here mostly means that it is initialized already; sceAudioOutOpen reports any other. */
++/* resource types: the GPU's compute queues, and the video decoder hardware */
 +#define SCE_VIDEODEC2_RESOURCE_COMPUTE  1
 +#define SCE_VIDEODEC2_RESOURCE_HARDWARE 0x12384
 +
@@ -323,7 +323,7 @@ index 0000000..2acac73
 +    void *handle = NULL;
 +    int ret;
 +
-+    /* The PS5 system functions SDL calls, which the SDK has no headers for. */
++    /* Loads the decoder and the modules it depends on. */
 +    ret = sceSysmoduleLoadModule(SCE_SYSMODULE_VIDEODEC2);
 +    if (ret < 0) {
 +        av_log(NULL, AV_LOG_VERBOSE,
@@ -374,7 +374,7 @@ index 0000000..2acac73
 +
 +#define VD2_MAX_FRAMES 32
 +#define VD2_MAX_PTS    64
-+/* One controller per logged-in user, in the user's slot (the player index). */
++/* access unit buffers: with a pipeline the library still reads earlier ones after the call */
 +#define VD2_INPUT_SLOTS 6       /* pipeline depth (up to 4) + 2 */
 +
 +/* error handling */
@@ -387,7 +387,7 @@ index 0000000..2acac73
 +#define VD2_CPU_PRIORITY         700
 +#define VD2_CPU_AFFINITY         0x3f
 +
-+/* A DualSense, with SDL's own signature so that no other driver's mapping is taken for it. */
++/* access units since the last keyframe, for the software decoder when the hardware gives up */
 +#define VD2_GOP_MAX_PACKETS      600
 +#define VD2_GOP_MAX_BYTES        (48 << 20)
 +
@@ -427,7 +427,7 @@ index 0000000..2acac73
 +    VD2Memory cpu_gpu_mem;
 +    VD2Memory input_mem[VD2_INPUT_SLOTS];
 +    int       input_slot;       /* of the access unit last prepared */
-+    /* A window drawn in software: two buffers, flipped at vblank. VideoOut is opened with the first one. */
++    /* the hardware decoder's input buffers: one block, as it cannot be unmapped */
 +    VD2Memory input_hw;
 +    size_t    input_hw_slot;    /* size of each slot */
 +    VD2Memory frame_mem;
@@ -443,7 +443,7 @@ index 0000000..2acac73
 +    int64_t pts[VD2_MAX_PTS];
 +    int     nb_pts;
 +
-+    /* USB and Bluetooth keyboards, and the on-screen keyboard, whose text ends with Return. */
++    /* H.264 field pictures: two access units make one picture, which takes the first one's timestamp. */
 +    int      h264_frame_mbs_only;   /* of the active SPS */
 +    int      h264_log2_max_frame_num;
 +    int      field_open;            /* the last access unit was a first field */
@@ -451,7 +451,7 @@ index 0000000..2acac73
 +    int      field_bottom;          /* ... and this parity */
 +    int      paff_logged;
 +
-+    /* OpenGL and OpenGL ES through Mesa's EGL, whose native window is any non-zero value. */
++    /* the pts given with the access unit, which the decoder hands back with its picture */
 +    int64_t  submit_pts;
 +    /* those trusted: 1 once one matched a pts sent, 0 once they did not */
 +    int      picinfo_ok;
@@ -461,7 +461,7 @@ index 0000000..2acac73
 +    H2645Packet    h2645;
 +    H264ParamSets  h264_ps;
 +    HEVCParamSets  hevc_ps;
-+    /* Declared in .note.dlopen, for packaging tools. */
++    /* the stream's latest HDR metadata, which holds for the pictures after it */
 +    H2645SEI       hdr_sei;
 +    uint8_t       *last_ps;       /* parameter set NAL units last parsed */
 +    int            last_ps_size;
@@ -648,7 +648,7 @@ index 0000000..2acac73
 +    return ret;
 +}
 +
-+/* A TV remote over HDMI CEC, reported as a keyboard. */
++/* The hardware decoder's input buffers: each half a frame buffer (at least 2 MiB) */
 +static int vd2_alloc_input_hw(AVCodecContext *avctx)
 +{
 +    VD2Context *s = avctx->priv_data;
@@ -672,7 +672,7 @@ index 0000000..2acac73
 +    return s->input_mem[s->input_slot].addr;
 +}
 +
-+/* Copies what changed of a linear image into VideoOut's 64 KiB R_X tiles (512x128 pixels of 32 bits). */
++/* The video decoder hardware failed: try the compute decoder. True to open the decoder again. */
 +static int vd2_hw_to_compute(AVCodecContext *avctx, const char *what, int rc)
 +{
 +    VD2Context *s = avctx->priv_data;
@@ -691,7 +691,6 @@ index 0000000..2acac73
 +    return 1;
 +}
 +
-+/* (Re)create the decoder instance for the given stream parameters */
 +/* The memory the decoder needs in a configuration (0), or the error. */
 +static int vd2_query_memory(const SceVideodec2DecoderConfigInfo *cfg,
 +                            SceVideodec2DecoderMemoryInfo *mem)
@@ -701,6 +700,7 @@ index 0000000..2acac73
 +    return vd2_api.QueryDecoderMemoryInfo(cfg, mem);
 +}
 +
++/* (Re)create the decoder instance for the given stream parameters */
 +static int vd2_open_decoder(AVCodecContext *avctx, const VD2Params *p)
 +{
 +    VD2Context *s = avctx->priv_data;
@@ -716,7 +716,7 @@ index 0000000..2acac73
 +
 +    vd2_close_decoder(s);
 +
-+    /* The PS5's one display; windows are fullscreen, and Mesa's libraries present by themselves. */
++    /* Auto: 4 for UHD, where one picture can take longer than a frame interval, 1 otherwise. */
 +    s->pipeline_depth = uhd ? 4 : 1;
 +
 +    ret = ff_get_format(avctx, fmts);
@@ -724,7 +724,7 @@ index 0000000..2acac73
 +        return ret;
 +    avctx->pix_fmt = avctx->sw_pix_fmt = ret;
 +
-+    /* Vulkan through libvulkan.so.1 (Mesa's RADV), presenting on a VK_KHR_display surface. */
++    /* Reference pictures the stream needs (+1 to be safe), or the codec maximum. */
 +    dpb = p->dpb > 0 ? FFMIN(p->dpb + 1, 16) : 16;
 +
 +    cfg.resource_type    = s->resource;
@@ -739,7 +739,7 @@ index 0000000..2acac73
 +    cfg.max_frame_width  = uhd ? 3840 : 1920;
 +    cfg.max_frame_height = uhd ? 2176 : 1088;
 +    cfg.max_dpb_frame_count   = dpb;
-+    /* The PlayStation 5 (the SDK's toolchain sets PS5): FreeBSD with drivers of its own. */
++    /* depth 1: every call returns the picture it completed; deeper, one of an earlier access unit */
 +    cfg.decode_pipeline_depth = s->pipeline_depth;
 +    cfg.compute_queue         = s->queue;
 +    cfg.cpu_affinity_mask     = VD2_CPU_AFFINITY;
@@ -759,7 +759,7 @@ index 0000000..2acac73
 +        ret = vd2_query_memory(&cfg, &mem);
 +    }
 +    if (ret && s->pipeline_depth > 1) {
-+        /* No file dialogs, no USB HID devices (controllers are read through libScePad). */
++        /* the PS5's own library refuses deeper pipelines for 10-bit: fall back to depth 1 */
 +        av_log(avctx, AV_LOG_VERBOSE, "pipeline depth %d refused (0x%08x), using 1\n",
 +               s->pipeline_depth, ret);
 +        cfg.decode_pipeline_depth = s->pipeline_depth = 1;
@@ -826,7 +826,7 @@ index 0000000..2acac73
 +        return AVERROR_EXTERNAL;
 +    }
 +    if (s->resource == SCE_VIDEODEC2_RESOURCE_HARDWARE) {
-+        /* The PlayStation 5: the system's own video, audio and input, POSIX for the rest. */
++        /* without, the hardware decoder is not reset (FATAL_STATE) and refuses to decode */
 +        ret = vd2_alloc_input_hw(avctx);
 +        if (ret < 0)
 +            return ret;
@@ -936,7 +936,7 @@ index 0000000..2acac73
 +    return avctx->codec_id == AV_CODEC_ID_H264 ? type >= 1 && type <= 5 : type <= 31;
 +}
 +
-+/* The SDK's crt only initializes the system modules that the program itself links. */
++/* NAL units the decoder needs; it may refuse access units with others (AUD, SEI, filler). */
 +static int vd2_nal_keep(AVCodecContext *avctx, int type)
 +{
 +    if (avctx->codec_id == AV_CODEC_ID_H264)
@@ -945,7 +945,7 @@ index 0000000..2acac73
 +    return type <= 34 || type == HEVC_NAL_EOS_NUT || type == HEVC_NAL_EOB_NUT;
 +}
 +
-+/* A preprocessor macro that is only defined if compiling for the PlayStation 5 (a FreeBSD system too). */
++/* unsigned Exp-Golomb from the start of a slice header (escaped data) */
 +static unsigned vd2_ue(const uint8_t *p, int size, int *bit)
 +{
 +    int zeros = 0;
@@ -961,7 +961,7 @@ index 0000000..2acac73
 +    return (1u << zeros) - 1 + v;
 +}
 +
-+/* <pthread_np.h> needs <sys/param.h> on older FreeBSD, whose ALIGN conflicts with dav1d's. */
++/* A point the decoder can start at: 2 for IDR / IRAP, 1 for an H.264 I slice. */
 +static int vd2_nal_is_start(AVCodecContext *avctx, const VD2Nal *nal, int type)
 +{
 +    if (avctx->codec_id == AV_CODEC_ID_H264) {
@@ -983,7 +983,7 @@ index 0000000..2acac73
 +/* Stream parameters from the SPS                                           */
 +/* ------------------------------------------------------------------------ */
 +
-+/* @file H.264 / HEVC decoding with the console's libSceVideodec2, which is the same on PS4 and PS5. */
++/* The colour description of an SPS's VUI; without one, the container's stays. */
 +static void vd2_export_vui(AVCodecContext *avctx, const H2645VUI *vui)
 +{
 +    if (vui->video_signal_type_present_flag)
@@ -1090,7 +1090,7 @@ index 0000000..2acac73
 +    return 0;
 +}
 +
-+/* The start of SceVideodec2AvcPictureInfo (0x78 bytes) and SceVideodec2HevcPictureInfo (0xb8). */
++/* Parses parameter sets: 1 if an SPS was found, 0 if none, AVERROR(ENOSYS) if not supported. */
 +static int vd2_parse_ps(AVCodecContext *avctx, const uint8_t *buf, int size,
 +                        VD2Params *p)
 +{
@@ -1183,7 +1183,7 @@ index 0000000..2acac73
 +    return size > 0;
 +}
 +
-+/* resource types: the GPU's compute queues, and the video decoder hardware */
++/* H.264 beyond 1080p at more than 30 fps is too slow in hardware: use the software decoder. */
 +static int vd2_h264_too_fast(AVCodecContext *avctx, const VD2Params *p)
 +{
 +    if (avctx->codec_id != AV_CODEC_ID_H264 || !p->uhd || !p->fps.num || !p->fps.den ||
@@ -1205,7 +1205,7 @@ index 0000000..2acac73
 +    return !s->pictures_out && !s->no_shrink && p->dpb > 0 && p->dpb + 1 < cur->dpb;
 +}
 +
-+/* Loads the decoder and the modules it depends on. */
++/* In-band parameter sets: reconfigure the decoder if they need it. */
 +static int vd2_check_ps(AVCodecContext *avctx, const uint8_t *data, int size)
 +{
 +    VD2Context *s = avctx->priv_data;
@@ -1378,7 +1378,7 @@ index 0000000..2acac73
 +        return AVERROR_EXTERNAL;
 +    }
 +
-+    /* access unit buffers: with a pipeline the library still reads earlier ones after the call */
++    /* access unit staging buffers: the first now, the others (and larger) when needed */
 +    ret = vd2_alloc_direct(avctx, &s->input_mem[0], 1 << 20, VD2_PAGE,
 +                           SCE_KERNEL_WB_ONION,
 +                           VD2_PROT_ALL);
@@ -1441,7 +1441,7 @@ index 0000000..2acac73
 +
 +static int64_t vd2_pop_pts(VD2Context *s);
 +
-+/* access units since the last keyframe, for the software decoder when the hardware gives up */
++/* Takes 'pts' out of the list with every earlier one, whose pictures won't come any more. */
 +static int vd2_take_pts(VD2Context *s, int64_t pts)
 +{
 +    for (int i = 0; i < s->nb_pts; i++) {
@@ -1456,7 +1456,7 @@ index 0000000..2acac73
 +    return 0;
 +}
 +
-+/* the hardware decoder's input buffers: one block, as it cannot be unmapped */
++/* A picture's timestamp: what the decoder gives back, else the smallest outstanding one. */
 +static int64_t vd2_picture_pts(AVCodecContext *avctx, VD2Context *s,
 +                               const SceVideodec2OutputInfo *out)
 +{
@@ -1481,7 +1481,7 @@ index 0000000..2acac73
 +        s->picinfo_ok = 1;
 +        return pts;
 +    }
-+    /* H.264 field pictures: two access units make one picture, which takes the first one's timestamp. */
++    /* not one that was sent: a layout this code does not know, unless it has worked before */
 +    if (s->picinfo_ok < 0 && ++s->picinfo_misses >= 8) {
 +        av_log(avctx, AV_LOG_WARNING,
 +               "the decoder's picture info has no timestamps sent; matching by count\n");
@@ -1576,7 +1576,7 @@ index 0000000..2acac73
 +                                                 : out->frame_pitch * 2)
 +                    : out->frame_pitch;
 +
-+    /* the pts given with the access unit, which the decoder hands back with its picture */
++    /* visible size: the stream's own dimensions if they fit, otherwise what the decoder reports */
 +    w = out->frame_width;
 +    h = out->frame_height;
 +    if (avctx->width  > 0 && avctx->width  <= w && w - avctx->width  < 16)
@@ -1631,7 +1631,7 @@ index 0000000..2acac73
 +    return ret;
 +}
 +
-+/* the stream's latest HDR metadata, which holds for the pictures after it */
++/* before the first picture: try again from the keyframe */
 +static void vd2_restart(VD2Context *s)
 +{
 +    s->fails_before_first = 0;
@@ -1641,7 +1641,7 @@ index 0000000..2acac73
 +    }
 +}
 +
-+/* The hardware decoder's input buffers: each half a frame buffer (at least 2 MiB) */
++/* The decoder gives no pictures: AVERROR(EAGAIN) to carry on, AVERROR_EXTERNAL to give up. */
 +static int vd2_trouble(AVCodecContext *avctx, const char *what)
 +{
 +    VD2Context *s = avctx->priv_data;
@@ -1684,7 +1684,7 @@ index 0000000..2acac73
 +    return AVERROR(EAGAIN);
 +}
 +
-+/* The video decoder hardware failed: try the compute decoder. True to open the decoder again. */
++/* A decode failure: AVERROR(EAGAIN) to carry on, or an error to give up. */
 +static int vd2_failed(AVCodecContext *avctx, int rc)
 +{
 +    VD2Context *s = avctx->priv_data;
@@ -1717,7 +1717,7 @@ index 0000000..2acac73
 +    return AVERROR(EAGAIN);
 +}
 +
-+/* Auto: 4 for UHD, where one picture can take longer than a frame interval, 1 otherwise. */
++/* Builds the access unit in the decoder's input buffer, with only the NAL units it needs. */
 +static int vd2_prepare_input(AVCodecContext *avctx, const uint8_t *data, int size,
 +                             int prepend_extradata, int *out_size)
 +{
@@ -1728,7 +1728,7 @@ index 0000000..2acac73
 +    uint8_t *dst;
 +    int n = 0, ret;
 +
-+    /* Reference pictures the stream needs (+1 to be safe), or the codec maximum. */
++    /* the next buffer in turn: the decoder may still read the most recent ones */
 +    s->input_slot = (s->input_slot + 1) % FFMIN(s->pipeline_depth + 2, VD2_INPUT_SLOTS);
 +    mem = &s->input_mem[s->input_slot];
 +    if (s->input_hw.addr) {
@@ -1848,7 +1848,7 @@ index 0000000..2acac73
 +        s->frame_busy[idx] = 1;
 +    if (ret || !out.is_valid) {
 +        s->eof = 1;
-+        /* depth 1: every call returns the picture it completed; deeper, one of an earlier access unit */
++        /* the stream ended with the decoder failing: the software decoder may make something of it */
 +        if ((!s->pictures_out || s->in_trouble) && s->sw_fallback &&
 +            s->gop_valid && s->nb_gop) {
 +            av_log(avctx, AV_LOG_WARNING,
@@ -1866,7 +1866,7 @@ index 0000000..2acac73
 +    return ret;
 +}
 +
-+/* the PS5's own library refuses deeper pipelines for 10-bit: fall back to depth 1 */
++/* Whether an H.264 slice is of a frame (0), a top field (1) or a bottom one (2); and its frame_num. */
 +static int vd2_h264_field(const VD2Context *s, const VD2Nal *nal, unsigned *frame_num)
 +{
 +    uint8_t rbsp[24];
@@ -1898,8 +1898,7 @@ index 0000000..2acac73
 +    return field;
 +}
 +
-+/* without, the hardware decoder is not reset (FATAL_STATE) and refuses to decode */
-+/* NAL units the decoder needs; it may refuse access units with others (AUD, SEI, filler). */
++/* The HDR messages of a prefix SEI NAL unit, into s->hdr_sei. */
 +static void vd2_parse_hdr_sei(AVCodecContext *avctx, const VD2Nal *nal)
 +{
 +    VD2Context *s = avctx->priv_data;
@@ -1907,7 +1906,7 @@ index 0000000..2acac73
 +    uint8_t rbsp[1024 + AV_INPUT_BUFFER_PADDING_SIZE];
 +    int n = 0, zeros = 0, pos;
 +
-+    /* unsigned Exp-Golomb from the start of a slice header (escaped data) */
++    /* the payload without emulation prevention bytes; HDR metadata comes early in it */
 +    for (int i = header; i < nal->size && n < 1024; i++) {
 +        if (zeros >= 2 && nal->data[i] == 3) {
 +            zeros = 0;
@@ -1946,6 +1945,7 @@ index 0000000..2acac73
 +    }
 +}
 +
++/* Inspects an access unit: parameter sets, start points, RASL pictures (HEVC) and fields (H.264). */
 +static void vd2_scan_au(AVCodecContext *avctx, const uint8_t *data, int size,
 +                        int *has_sps, int *is_start, int *is_rasl, int *has_vcl,
 +                        int *field, unsigned *frame_num)
@@ -1988,14 +1988,14 @@ index 0000000..2acac73
 +    s->gop_valid = 0;
 +}
 +
-+/* A point the decoder can start at: 2 for IDR / IRAP, 1 for an H.264 I slice. */
++/* keep an access unit for a possible replay: from a start point on, up to the limits */
 +static void vd2_gop_add(VD2Context *s, const AVPacket *pkt, int is_start)
 +{
 +    AVPacket *ref;
 +
 +    if (!s->sw_fallback)
 +        return;
-+    /* The colour description of an SPS's VUI; without one, the container's stays. */
++    /* (while the hardware fails, from the keyframe before) */
 +    if (is_start && !(s->in_trouble && s->gop_valid)) {
 +        vd2_gop_clear(s);
 +        s->gop_valid = 1;
@@ -2052,7 +2052,7 @@ index 0000000..2acac73
 +    sw->flags               = avctx->flags;
 +    sw->flags2              = avctx->flags2;
 +    sw->thread_type         = FF_THREAD_FRAME | FF_THREAD_SLICE;
-+    /* Parses parameter sets: 1 if an SPS was found, 0 if none, AVERROR(ENOSYS) if not supported. */
++    /* the packets are Annex-B: avcC/hvcC would make the decoder read them as length-prefixed */
 +    if (avctx->extradata_size > 0 &&
 +        vd2_is_annexb(avctx->extradata, avctx->extradata_size)) {
 +        sw->extradata = av_mallocz(avctx->extradata_size + AV_INPUT_BUFFER_PADDING_SIZE);
@@ -2086,7 +2086,7 @@ index 0000000..2acac73
 +    return 0;
 +}
 +
-+/* H.264 beyond 1080p at more than 30 fps is too slow in hardware: use the software decoder. */
++/* A picture of the software decoder, into a buffer of the caller's (ff_get_buffer()). */
 +static int vd2_sw_output(AVCodecContext *avctx, AVFrame *src, AVFrame *frame)
 +{
 +    int ret;
@@ -2098,7 +2098,7 @@ index 0000000..2acac73
 +        if (ret < 0)
 +            return ret;
 +    }
-+    /* In-band parameter sets: reconfigure the decoder if they need it. */
++    /* properties first: they include the internal reference that ff_get_buffer() sets up */
 +    ret = av_frame_copy_props(frame, src);
 +    if (ret >= 0)
 +        ret = ff_get_buffer(avctx, frame, 0);
@@ -2242,7 +2242,7 @@ index 0000000..2acac73
 +                s->skip_rasl = 0;
 +        }
 +
-+        /* access unit staging buffers: the first now, the others (and larger) when needed */
++        /* Annex-B streams with out-of-band parameter sets: put them in front once, if they are missing */
 +        prepend = 0;
 +        if (s->need_extradata) {
 +            s->need_extradata = 0;

@@ -13,9 +13,9 @@ source=("https://github.com/libsdl-org/SDL/releases/download/release-${pkgver}/S
 	"0002-ps5-video-driver-with-OpenGL-OpenGL-ES-and-Vulkan.patch"
 	"0003-cmake-the-PlayStation-5.patch")
 sha256sums=('9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3'
-	    '808f06d8a8118e6da9525b1da7742f8a8088b1e4f6396a824fb6347ff11b6d00'
-	    '5bf8e497e7eb84d35182ab7c1a0daa39c92fff100e249e1e468cebabb6298731'
-	    '4729539e7c911d01deebc7cd2db5b46cd52c2ede1bafbd340a8b8c7627d455a3')
+	    '906c3aa982fc455a82814e26ea17d9ae79cec3a23b9c08ef21a657a912a4c870'
+	    '25afa4e86c13090845fc668de1b5b33bf9ff1d6946364bcff9d8281e4c716875'
+	    '2f3c9ed900bbc82e16152f4b7358755d31ac0356c5e03e48b612874e91d327b8')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
 

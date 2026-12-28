@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n$pkgver.tar.gz"
 	"videodec2.patch")
 sha256sums=('0ac7c9b9806b58eda00a528dcba316a2f33d291d949438900efa811d04b051bd'
-	    '81cb32c170977ad59bd6770ebf6f11a3e5051a4d30296d78b430597cb3979b90')
+	    '843ec2aa6ae2d9a4462b4e54691362bb8e79a7156a396ffb7b85f71e14846c8c')
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-zlib" "${PLATFORM}-openssl" "${PLATFORM}-freetype"
 	 "${PLATFORM}-libfribidi" "${PLATFORM}-harfbuzz" "${PLATFORM}-libass"

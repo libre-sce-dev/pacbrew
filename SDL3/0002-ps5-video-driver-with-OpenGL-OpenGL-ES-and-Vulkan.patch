@@ -109,7 +109,7 @@ index 0000000..23ed602
 +#include "SDL_ps5video.h"
 +#include "SDL_ps5tilemap.h"
 +
-+/* Whether an H.264 slice is of a frame (0), a top field (1) or a bottom one (2); and its frame_num. */
++/* A window drawn in software: two buffers, flipped at vblank. VideoOut is opened with the first one. */
 +
 +#define PS5_FRAMEBUFFER_COUNT     2
 +#define PS5_FRAMEBUFFER_ALIGNMENT 0x200000
@@ -364,7 +364,7 @@ index 0000000..0a21551
 +
 +#include "SDL_ps5video.h"
 +
-+/* Inspects an access unit: parameter sets, start points, RASL pictures (HEVC) and fields (H.264). */
++/* USB and Bluetooth keyboards, and the on-screen keyboard, whose text ends with Return. */
 +
 +#define PS5_KEYBOARD_ID ((SDL_KeyboardID)1)
 +#define PS5_IME_TEXT_MAX 0x800
@@ -569,9 +569,9 @@ index 0000000..0c28ed1
 +
 +#include "SDL_ps5video.h"
 +
-+/* The HDR messages of a prefix SEI NAL unit, into s->hdr_sei. */
++/* OpenGL and OpenGL ES through Mesa's EGL, whose native window is any non-zero value. */
 +
-+/* the payload without emulation prevention bytes; HDR metadata comes early in it */
++/* Declared in .note.dlopen, for packaging tools. */
 +SDL_ELF_NOTE_DLOPEN(
 +    "ps5-egl",
 +    "OpenGL and OpenGL ES on the PS5 (Mesa)",
@@ -654,7 +654,7 @@ index 0000000..252ce61
 +
 +#include "SDL_ps5video.h"
 +
-+/* keep an access unit for a possible replay: from a start point on, up to the limits */
++/* A TV remote over HDMI CEC, reported as a keyboard. */
 +
 +#define PS5_REMOTE_KEYBOARD_ID ((SDL_KeyboardID)2)
 +
@@ -1096,7 +1096,7 @@ index 0000000..c13fbbc
 +
 +#include "SDL_internal.h"
 +
-+/* (while the hardware fails, from the keyframe before) */
++/* Copies what changed of a linear image into VideoOut's 64 KiB R_X tiles (512x128 pixels of 32 bits). */
 +
 +typedef struct PS5_Tilemap PS5_Tilemap;
 +
@@ -1340,7 +1340,7 @@ index 0000000..7a94621
 +#include "../SDL_egl_c.h"
 +#include "../../core/ps5/SDL_ps5.h"
 +
-+/* the packets are Annex-B: avcC/hvcC would make the decoder read them as length-prefixed */
++/* The PS5's one display; windows are fullscreen, and Mesa's libraries present by themselves. */
 +
 +#define PS5_DISPLAY_WIDTH  3840
 +#define PS5_DISPLAY_HEIGHT 2160
@@ -1437,7 +1437,7 @@ index 0000000..4c7cdb5
 +
 +#include "SDL_ps5video.h"
 +
-+/* A picture of the software decoder, into a buffer of the caller's (ff_get_buffer()). */
++/* Vulkan through libvulkan.so.1 (Mesa's RADV), presenting on a VK_KHR_display surface. */
 +
 +#define PS5_VULKAN_LIBRARY "libvulkan.so.1"
 +
