@@ -6,12 +6,12 @@ Subject: [PATCH 4/8] radv: add a PS5 winsys
 ---
  src/amd/vulkan/winsys/ps5/radv_ps5_bo.c       | 264 +++++++
  src/amd/vulkan/winsys/ps5/radv_ps5_cs.c       | 604 +++++++++++++++
- src/amd/vulkan/winsys/ps5/radv_ps5_platform.c | 686 ++++++++++++++++++
+ src/amd/vulkan/winsys/ps5/radv_ps5_platform.c | 688 ++++++++++++++++++
  src/amd/vulkan/winsys/ps5/radv_ps5_platform.h |  86 +++
  src/amd/vulkan/winsys/ps5/radv_ps5_sync.c     | 206 ++++++
  src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c   | 452 ++++++++++++
  src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h   | 163 +++++
- 7 files changed, 2461 insertions(+)
+ 7 files changed, 2463 insertions(+)
  create mode 100644 src/amd/vulkan/winsys/ps5/radv_ps5_bo.c
  create mode 100644 src/amd/vulkan/winsys/ps5/radv_ps5_cs.c
  create mode 100644 src/amd/vulkan/winsys/ps5/radv_ps5_platform.c
@@ -902,10 +902,10 @@ index 0000000..e7849a6
 +}
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_platform.c b/src/amd/vulkan/winsys/ps5/radv_ps5_platform.c
 new file mode 100644
-index 0000000..7dcb80c
+index 0000000..7edb6ed
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_platform.c
-@@ -0,0 +1,686 @@
+@@ -0,0 +1,688 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -1117,6 +1117,8 @@ index 0000000..7dcb80c
 +{
 +   /* The shader cache is in Mesa's default folder, unless the title sets MESA_SHADER_CACHE_DIR. */
 +   setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
++   /* A lookup opens every part, which is slow here: 4 to 6 ms with the default of 50. */
++   setenv("MESA_DISK_CACHE_DATABASE_NUM_PARTS", "1", 0);
 +
 +   radv_ps5_agc_result = sceAgcInit(SCE_AGC_INIT_VERSION);
 +   if (radv_ps5_agc_result != 0)

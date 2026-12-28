@@ -7,13 +7,13 @@ Subject: [PATCH 3/8] radv: add a PS4 winsys
  include/sce_system.h                          | 219 +++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_bo.c       | 222 +++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_cs.c       | 576 ++++++++++++++++++
- src/amd/vulkan/winsys/ps4/radv_ps4_platform.c | 405 ++++++++++++
+ src/amd/vulkan/winsys/ps4/radv_ps4_platform.c | 407 +++++++++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_platform.h |  89 +++
  src/amd/vulkan/winsys/ps4/radv_ps4_sync.c     | 204 +++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c   | 538 ++++++++++++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_winsys.h   | 160 +++++
  .../vulkan/winsys/radv_sce_winsys_public.h    |  32 +
- 9 files changed, 2445 insertions(+)
+ 9 files changed, 2447 insertions(+)
  create mode 100644 include/sce_system.h
  create mode 100644 src/amd/vulkan/winsys/ps4/radv_ps4_bo.c
  create mode 100644 src/amd/vulkan/winsys/ps4/radv_ps4_cs.c
@@ -1061,10 +1061,10 @@ index 0000000..b54e4ca
 +}
 diff --git a/src/amd/vulkan/winsys/ps4/radv_ps4_platform.c b/src/amd/vulkan/winsys/ps4/radv_ps4_platform.c
 new file mode 100644
-index 0000000..dfb1036
+index 0000000..3329a68
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps4/radv_ps4_platform.c
-@@ -0,0 +1,405 @@
+@@ -0,0 +1,407 @@
 +/*
 + * Copyright © 2026 John Törnblom
 + *
@@ -1283,6 +1283,8 @@ index 0000000..dfb1036
 +{
 +   /* The shader cache is in Mesa's default folder, unless the title sets MESA_SHADER_CACHE_DIR. */
 +   setenv("MESA_DISK_CACHE_DATABASE", "1", 0);
++   /* A lookup opens every part, which is slow here: 4 to 6 ms with the default of 50. */
++   setenv("MESA_DISK_CACHE_DATABASE_NUM_PARTS", "1", 0);
 +
 +   /* The largest window the kernel gives; RADV's 32-bit buffers fit in far less than 4 GiB. */
 +   static const uint64_t sizes[] = {RADV_PS4_WINDOW_BYTES, UINT64_C(1) << 30, UINT64_C(256) << 20};
