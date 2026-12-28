@@ -5,16 +5,16 @@ Subject: [PATCH 4/4] ps4, ps5: a video driver on Mesa: OpenGL, OpenGL ES and
  Vulkan
 
 ---
- src/video/sce/SDL_scekeyboard.c | 481 ++++++++++++++++++++++++++++++++
- src/video/sce/SDL_scekeyboard.h |  43 +++
- src/video/sce/SDL_sceopengles.c | 182 ++++++++++++
- src/video/sce/SDL_sceremote.c   | 234 ++++++++++++++++
+ src/video/sce/SDL_scekeyboard.c | 440 ++++++++++++++++++++++++++++++++
+ src/video/sce/SDL_scekeyboard.h |  43 ++++
+ src/video/sce/SDL_sceopengles.c | 182 +++++++++++++
+ src/video/sce/SDL_sceremote.c   | 234 +++++++++++++++++
  src/video/sce/SDL_sceremote.h   |  32 +++
- src/video/sce/SDL_scevideo.c    | 229 +++++++++++++++
+ src/video/sce/SDL_scevideo.c    | 229 +++++++++++++++++
  src/video/sce/SDL_scevideo.h    |  66 +++++
- src/video/sce/SDL_scevulkan.c   | 214 ++++++++++++++
- src/video/sce/SDL_scevulkan.h   |  43 +++
- 9 files changed, 1524 insertions(+)
+ src/video/sce/SDL_scevulkan.c   | 214 ++++++++++++++++
+ src/video/sce/SDL_scevulkan.h   |  43 ++++
+ 9 files changed, 1483 insertions(+)
  create mode 100644 src/video/sce/SDL_scekeyboard.c
  create mode 100644 src/video/sce/SDL_scekeyboard.h
  create mode 100644 src/video/sce/SDL_sceopengles.c
@@ -27,10 +27,10 @@ Subject: [PATCH 4/4] ps4, ps5: a video driver on Mesa: OpenGL, OpenGL ES and
 
 diff --git a/src/video/sce/SDL_scekeyboard.c b/src/video/sce/SDL_scekeyboard.c
 new file mode 100644
-index 0000000000..f4613b1b17
+index 0000000000..f9fb6961af
 --- /dev/null
 +++ b/src/video/sce/SDL_scekeyboard.c
-@@ -0,0 +1,481 @@
+@@ -0,0 +1,440 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -61,6 +61,7 @@ index 0000000000..f4613b1b17
 +#include "../../events/SDL_keyboard_c.h"
 +#include "../../core/sce/SDL_sce.h"
 +
++#include "SDL_loadso.h"
 +#include "SDL_scekeyboard.h"
 +
 +/* libSceKeyboard */
@@ -90,12 +91,6 @@ index 0000000000..f4613b1b17
 +extern int sceKeyboardOpen(int user_id, int type, int index, const void *param);
 +extern int sceKeyboardClose(int handle);
 +extern int sceKeyboardReadState(int handle, SCE_KeyboardData *data);
-+
-+static void *keyboard_module = NULL;
-+static int (*KeyboardInit)(void);
-+static int (*KeyboardOpen)(int user_id, int type, int index, const void *param);
-+static int (*KeyboardClose)(int handle);
-+static int (*KeyboardReadState)(int handle, SCE_KeyboardData *data);
 +
 +#ifdef __PS5__
 +static const Uint64 keyboard_param[8];
@@ -128,23 +123,7 @@ index 0000000000..f4613b1b17
 +    keyboard_modifiers = 0;
 +    keyboard_locks = 0;
 +
-+    if (!keyboard_module) {
-+        keyboard_module = SCE_LoadSystemModule(SCE_SYSMODULE_KEYBOARD, "libSceKeyboard.sprx");
-+        if (!keyboard_module) {
-+            return -1;
-+        }
-+    }
-+
-+    KeyboardInit = SCE_LoadFunction(keyboard_module, sceKeyboardInit);
-+    KeyboardOpen = SCE_LoadFunction(keyboard_module, sceKeyboardOpen);
-+    KeyboardClose = SCE_LoadFunction(keyboard_module, sceKeyboardClose);
-+    KeyboardReadState = SCE_LoadFunction(keyboard_module, sceKeyboardReadState);
-+    if (!KeyboardInit || !KeyboardOpen ||
-+        !KeyboardClose || !KeyboardReadState) {
-+        return -1;
-+    }
-+
-+    err = KeyboardInit();
++    err = sceKeyboardInit();
 +    if (err < 0) {
 +        return SDL_SetError("sceKeyboardInit: 0x%08x", (unsigned)err);
 +    }
@@ -154,7 +133,7 @@ index 0000000000..f4613b1b17
 +        return SDL_SetError("No user to open the keyboard for");
 +    }
 +
-+    err = KeyboardOpen(user_id, 0, 0, SCE_KEYBOARD_PARAM);
++    err = sceKeyboardOpen(user_id, 0, 0, SCE_KEYBOARD_PARAM);
 +    if (err < 0) {
 +        return SDL_SetError("sceKeyboardOpen: 0x%08x", (unsigned)err);
 +    }
@@ -268,7 +247,7 @@ index 0000000000..f4613b1b17
 +    SDL_zeroa(keys);
 +
 +    /* On a read error or with no keyboard, everything is let go of. */
-+    if (KeyboardReadState(keyboard_handle, &data) == 0 && data.connected) {
++    if (sceKeyboardReadState(keyboard_handle, &data) == 0 && data.connected) {
 +        int length = SDL_clamp(data.length, 0, SCE_KEYBOARD_MAX_KEYCODES);
 +
 +        for (i = 0; i < length; i++) {
@@ -294,7 +273,7 @@ index 0000000000..f4613b1b17
 +void SCE_Keyboard_Quit(void)
 +{
 +    if (keyboard_handle >= 0) {
-+        KeyboardClose(keyboard_handle);
++        sceKeyboardClose(keyboard_handle);
 +        keyboard_handle = -1;
 +    }
 +}
@@ -356,54 +335,31 @@ index 0000000000..f4613b1b17
 +extern int sceImeDialogGetResult(SCE_ImeDialogResult *result);
 +extern int sceImeDialogTerm(void);
 +
-+static void *ime_dialog_module = NULL;
-+static int (*ImeDialogInit)(const SCE_ImeDialogParam *param, const void *extended);
-+static int (*ImeDialogGetStatus)(void);
-+static int (*ImeDialogGetResult)(SCE_ImeDialogResult *result);
-+static int (*ImeDialogTerm)(void);
-+
 +static SDL_bool ime_dialog_shown = SDL_FALSE;
 +static Uint16 ime_dialog_text[SCE_IME_DIALOG_MAX_TEXT_LENGTH + 1];
 +static Uint16 ime_dialog_title[1];
 +
-+static SDL_bool SCE_ImeDialog_Load(void)
++#ifdef __PS4__
++/* libSceSysmodule */
++#define SCE_SYSMODULE_INTERNAL_COMMON_DIALOG 0x80000018
++extern int sceSysmoduleLoadModuleInternal(Uint32 id);
++
++/* Loaded when needed, as linking it crashes programs that are not applications */
++static void SCE_CommonDialog_Init(void)
 +{
-+#ifdef __PS4__
-+    void *common_dialog;
-+#endif
++    static void *module = NULL;
++    int (*init)(void);
 +
-+    if (ime_dialog_module) {
-+        return SDL_TRUE;
++    if (module || sceSysmoduleLoadModuleInternal(SCE_SYSMODULE_INTERNAL_COMMON_DIALOG) < 0) {
++        return;
 +    }
-+
-+#ifdef __PS4__
-+    common_dialog = SCE_LoadSystemModule(SCE_SYSMODULE_INTERNAL_COMMON_DIALOG, "libSceCommonDialog.sprx");
-+    if (common_dialog) {
-+        int (*CommonDialogInitialize)(void) = SCE_LoadFunction(common_dialog, sceCommonDialogInitialize);
-+        if (CommonDialogInitialize) {
-+            CommonDialogInitialize(); /* fails harmlessly if already done */
-+        }
++    module = SDL_LoadObject("libSceCommonDialog.sprx");
++    init = (int (*)(void))SDL_LoadFunction(module, "sceCommonDialogInitialize");
++    if (init) {
++        init(); /* fails harmlessly if already done */
 +    }
-+
-+#endif
-+
-+    ime_dialog_module = SCE_LoadSystemModule(SCE_SYSMODULE_IME_DIALOG, "libSceImeDialog.sprx");
-+    if (!ime_dialog_module) {
-+        return SDL_FALSE;
-+    }
-+
-+    ImeDialogInit = SCE_LoadFunction(ime_dialog_module, sceImeDialogInit);
-+    ImeDialogGetStatus = SCE_LoadFunction(ime_dialog_module, sceImeDialogGetStatus);
-+    ImeDialogGetResult = SCE_LoadFunction(ime_dialog_module, sceImeDialogGetResult);
-+    ImeDialogTerm = SCE_LoadFunction(ime_dialog_module, sceImeDialogTerm);
-+    if (!ImeDialogInit || !ImeDialogGetStatus ||
-+        !ImeDialogGetResult || !ImeDialogTerm) {
-+        ime_dialog_module = NULL;
-+        return SDL_FALSE;
-+    }
-+
-+    return SDL_TRUE;
 +}
++#endif
 +
 +static void SCE_ImeDialog_SendText(void)
 +{
@@ -433,13 +389,13 @@ index 0000000000..f4613b1b17
 +        return;
 +    }
 +
-+    switch (ImeDialogGetStatus()) {
++    switch (sceImeDialogGetStatus()) {
 +    case SCE_IME_DIALOG_STATUS_RUNNING:
 +        return;
 +
 +    case SCE_IME_DIALOG_STATUS_FINISHED:
 +        SDL_zero(result);
-+        if (ImeDialogGetResult(&result) == 0 &&
++        if (sceImeDialogGetResult(&result) == 0 &&
 +            result.endstatus == SCE_IME_DIALOG_END_STATUS_OK) {
 +            SCE_ImeDialog_SendText();
 +            SDL_SendKeyboardKeyAutoRelease(SDL_SCANCODE_RETURN);
@@ -450,14 +406,14 @@ index 0000000000..f4613b1b17
 +        break;
 +    }
 +
-+    ImeDialogTerm();
++    sceImeDialogTerm();
 +    ime_dialog_shown = SDL_FALSE;
 +}
 +
 +void SCE_ImeDialog_Quit(void)
 +{
 +    if (ime_dialog_shown) {
-+        ImeDialogTerm();
++        sceImeDialogTerm();
 +        ime_dialog_shown = SDL_FALSE;
 +    }
 +}
@@ -472,9 +428,12 @@ index 0000000000..f4613b1b17
 +    SCE_ImeDialogParam param;
 +    int err;
 +
-+    if (ime_dialog_shown || !SCE_ImeDialog_Load()) {
++    if (ime_dialog_shown) {
 +        return;
 +    }
++#ifdef __PS4__
++    SCE_CommonDialog_Init();
++#endif
 +
 +    SDL_zeroa(ime_dialog_text);
 +    SDL_zeroa(ime_dialog_title);
@@ -491,7 +450,7 @@ index 0000000000..f4613b1b17
 +    param.verticalAlignment = SCE_IME_VALIGN_CENTER;
 +#endif
 +
-+    err = ImeDialogInit(&param, NULL);
++    err = sceImeDialogInit(&param, NULL);
 +    if (err < 0) {
 +        SDL_SetError("sceImeDialogInit: 0x%08x", (unsigned)err);
 +        return;

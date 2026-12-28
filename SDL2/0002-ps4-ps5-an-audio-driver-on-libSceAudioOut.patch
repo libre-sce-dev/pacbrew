@@ -4,18 +4,18 @@ Date: Thu, 17 Dec 2026 20:05:30 +0100
 Subject: [PATCH 2/4] ps4, ps5: an audio driver on libSceAudioOut
 
 ---
- src/audio/sce/SDL_sceaudio.c | 239 +++++++++++++++++++++++++++++++++++
- src/audio/sce/SDL_sceaudio.h |  41 ++++++
- 2 files changed, 280 insertions(+)
+ src/audio/sce/SDL_sceaudio.c | 216 +++++++++++++++++++++++++++++++++++
+ src/audio/sce/SDL_sceaudio.h |  41 +++++++
+ 2 files changed, 257 insertions(+)
  create mode 100644 src/audio/sce/SDL_sceaudio.c
  create mode 100644 src/audio/sce/SDL_sceaudio.h
 
 diff --git a/src/audio/sce/SDL_sceaudio.c b/src/audio/sce/SDL_sceaudio.c
 new file mode 100644
-index 0000000000..74d1328755
+index 0000000000..8dd1efca51
 --- /dev/null
 +++ b/src/audio/sce/SDL_sceaudio.c
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,216 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -66,13 +66,6 @@ index 0000000000..74d1328755
 +extern int sceAudioOutOpen(int user_id, int type, int index, Uint32 len, Uint32 freq, Uint32 param);
 +extern int sceAudioOutOutput(int handle, const void *ptr);
 +extern int sceAudioOutClose(int handle);
-+
-+static void *audioout_module = NULL;
-+static int (*AudioOutInit)(void);
-+static int (*AudioOutOpen)(int user_id, int type, int index,
-+                                  Uint32 len, Uint32 freq, Uint32 param);
-+static int (*AudioOutOutput)(int handle, const void *ptr);
-+static int (*AudioOutClose)(int handle);
 +
 +/* A port takes 256 to 2048 samples per channel, in steps of 256. */
 +static Uint16 SCEAUDIO_SampleCount(Uint16 samples)
@@ -132,15 +125,15 @@ index 0000000000..74d1328755
 +        _this->spec.channels = 2;
 +    }
 +
-+    handle = AudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
-+                                 _this->spec.samples, SCEAUDIO_FREQ,
-+                                 SCEAUDIO_Format(test_format, _this->spec.channels));
++    handle = sceAudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
++                             _this->spec.samples, SCEAUDIO_FREQ,
++                             SCEAUDIO_Format(test_format, _this->spec.channels));
 +    if (handle < 0 && _this->spec.channels == 8) {
 +        /* No 7.1 port: SDL mixes down to stereo instead. */
 +        _this->spec.channels = 2;
-+        handle = AudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
-+                                     _this->spec.samples, SCEAUDIO_FREQ,
-+                                     SCEAUDIO_Format(test_format, 2));
++        handle = sceAudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
++                                 _this->spec.samples, SCEAUDIO_FREQ,
++                                 SCEAUDIO_Format(test_format, 2));
 +    }
 +    if (handle < 0) {
 +        return SDL_SetError("sceAudioOutOpen: 0x%08x", (unsigned)handle);
@@ -168,7 +161,7 @@ index 0000000000..74d1328755
 +    struct SDL_PrivateAudioData *hidden = _this->hidden;
 +
 +    /* Blocks until the buffer given last time has been played. */
-+    AudioOutOutput(hidden->handle, hidden->mixbufs[hidden->next_buffer]);
++    sceAudioOutOutput(hidden->handle, hidden->mixbufs[hidden->next_buffer]);
 +    hidden->next_buffer = (hidden->next_buffer + 1) % SCEAUDIO_NUM_BUFFERS;
 +}
 +
@@ -192,8 +185,8 @@ index 0000000000..74d1328755
 +
 +    if (hidden->handle >= 0) {
 +        /* Let what is queued play out before closing the port. */
-+        AudioOutOutput(hidden->handle, NULL);
-+        AudioOutClose(hidden->handle);
++        sceAudioOutOutput(hidden->handle, NULL);
++        sceAudioOutClose(hidden->handle);
 +        hidden->handle = -1;
 +    }
 +
@@ -212,24 +205,8 @@ index 0000000000..74d1328755
 +    static SDL_bool initialized = SDL_FALSE;
 +    int err;
 +
-+    if (!audioout_module) {
-+        audioout_module = SCE_LoadSystemModule(SCE_SYSMODULE_INTERNAL_AUDIOOUT, "libSceAudioOut.sprx");
-+        if (!audioout_module) {
-+            return SDL_FALSE;
-+        }
-+    }
-+
-+    AudioOutInit = SCE_LoadFunction(audioout_module, sceAudioOutInit);
-+    AudioOutOpen = SCE_LoadFunction(audioout_module, sceAudioOutOpen);
-+    AudioOutOutput = SCE_LoadFunction(audioout_module, sceAudioOutOutput);
-+    AudioOutClose = SCE_LoadFunction(audioout_module, sceAudioOutClose);
-+    if (!AudioOutInit || !AudioOutOpen ||
-+        !AudioOutOutput || !AudioOutClose) {
-+        return SDL_FALSE;
-+    }
-+
 +    if (!initialized) {
-+        err = AudioOutInit();
++        err = sceAudioOutInit();
 +        if (err < 0 && (unsigned)err != SCEAUDIO_ERROR_ALREADY_INIT) {
 +            SDL_SetError("sceAudioOutInit: 0x%08x", (unsigned)err);
 +            return SDL_FALSE;

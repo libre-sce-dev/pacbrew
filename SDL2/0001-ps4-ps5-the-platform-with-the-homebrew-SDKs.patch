@@ -4,9 +4,8 @@ Date: Thu, 17 Dec 2026 20:05:30 +0100
 Subject: [PATCH 1/4] ps4, ps5: the platform, with the homebrew SDKs
 
 ---
- CMakeLists.txt                         | 101 +++++++++++-
- cmake/sdlchecks.cmake                  |   4 +
- docs/README-sce.md                     | 123 +++++++++++++++
+ CMakeLists.txt                         |  97 +++++++++++-
+ docs/README-sce.md                     | 120 ++++++++++++++
  include/SDL_config.h.cmake             |   4 +
  include/SDL_hints.h                    |   3 +
  include/SDL_main.h                     |   4 +
@@ -14,8 +13,8 @@ Subject: [PATCH 1/4] ps4, ps5: the platform, with the homebrew SDKs
  src/SDL.c                              |   6 +-
  src/audio/SDL_audio.c                  |   3 +
  src/audio/SDL_sysaudio.h               |   1 +
- src/core/sce/SDL_sce.c                 | 145 +++++++++++++++++
- src/core/sce/SDL_sce.h                 |  86 ++++++++++
+ src/core/sce/SDL_sce.c                 |  93 +++++++++++
+ src/core/sce/SDL_sce.h                 |  69 ++++++++
  src/dynapi/SDL_dynapi.h                |   2 +
  src/filesystem/sce/SDL_sysfilesystem.c | 208 +++++++++++++++++++++++++
  src/joystick/SDL_joystick.c            |   3 +
@@ -26,7 +25,7 @@ Subject: [PATCH 1/4] ps4, ps5: the platform, with the homebrew SDKs
  src/video/SDL_egl.c                    |   8 +
  src/video/SDL_sysvideo.h               |   1 +
  src/video/SDL_video.c                  |   3 +
- 22 files changed, 1033 insertions(+), 5 deletions(-)
+ 21 files changed, 954 insertions(+), 4 deletions(-)
  create mode 100644 docs/README-sce.md
  create mode 100644 src/core/sce/SDL_sce.c
  create mode 100644 src/core/sce/SDL_sce.h
@@ -36,7 +35,7 @@ Subject: [PATCH 1/4] ps4, ps5: the platform, with the homebrew SDKs
  create mode 100644 src/misc/sce/SDL_sysurl.c
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index e45b53e209..4fdf021cd2 100644
+index e45b53e209..b09b58ded3 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -163,7 +163,7 @@ endif()
@@ -77,16 +76,7 @@ index e45b53e209..4fdf021cd2 100644
  set_option(SDL_METAL               "Enable Metal support" ${APPLE})
  set_option(SDL_KMSDRM              "Use KMS DRM video driver" ${UNIX_SYS})
  dep_option(SDL_KMSDRM_SHARED       "Dynamically load KMS DRM support" ON "SDL_KMSDRM" OFF)
-@@ -1125,7 +1129,7 @@ if(SDL_LIBC)
-     endforeach()
-     if(HAVE_LIBM)
-       set(CMAKE_REQUIRED_LIBRARIES)
--      if(NOT VITA)
-+      if(NOT VITA AND NOT ORBIS AND NOT PROSPERO)
-         list(APPEND EXTRA_LIBS m)
-       endif()
-     endif()
-@@ -1468,6 +1472,90 @@ elseif(EMSCRIPTEN)
+@@ -1468,6 +1472,88 @@ elseif(EMSCRIPTEN)
    CheckPTHREAD()
    CheckLibUnwind()
  
@@ -99,11 +89,9 @@ index e45b53e209..4fdf021cd2 100644
 +  list(APPEND SOURCE_FILES ${SCE_CORE_SOURCES})
 +  file(GLOB SCE_MAIN_SOURCES ${SDL2_SOURCE_DIR}/src/main/sce/*.c)
 +  list(APPEND SDLMAIN_SOURCES ${SCE_MAIN_SOURCES})
-+  list(APPEND EXTRA_LIBS ScePad SceUserService SceSystemService)
-+  if(ORBIS) # the SDK has no stubs for the other libraries, they are loaded when used
++  list(APPEND EXTRA_LIBS ScePad SceUserService SceSystemService SceAudioOut SceKeyboard SceImeDialog)
++  if(ORBIS)
 +    list(APPEND EXTRA_LIBS SceSysmodule SceAppContent)
-+  else()
-+    list(APPEND EXTRA_LIBS SceAudioOut SceKeyboard SceImeDialog)
 +  endif()
 +  if(NOT SDL2_DISABLE_SDL2MAIN)
 +    list(INSERT SDL_LIBS 0 "-lSDL2main")
@@ -177,7 +165,7 @@ index e45b53e209..4fdf021cd2 100644
  elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
    if(SDL_AUDIO)
      if(SYSV5 OR SOLARIS OR HPUX)
-@@ -3392,6 +3480,11 @@ if(NOT WINDOWS_STORE AND NOT SDL2_DISABLE_SDL2MAIN)
+@@ -3392,6 +3478,11 @@ if(NOT WINDOWS_STORE AND NOT SDL2_DISABLE_SDL2MAIN)
    # Build SDLmain
    add_library(SDL2main STATIC ${SDLMAIN_SOURCES})
    add_dependencies(SDL2main sdl_headers_copy)
@@ -189,27 +177,12 @@ index e45b53e209..4fdf021cd2 100644
    # alias target for in-tree builds
    add_library(SDL2::SDL2main ALIAS SDL2main)
    target_include_directories(SDL2main BEFORE
-diff --git a/cmake/sdlchecks.cmake b/cmake/sdlchecks.cmake
-index ea4c0ff430..f66ef165d0 100644
---- a/cmake/sdlchecks.cmake
-+++ b/cmake/sdlchecks.cmake
-@@ -944,6 +944,10 @@ macro(CheckPTHREAD)
-     elseif(LINUX)
-       set(PTHREAD_CFLAGS "-D_REENTRANT")
-       set(PTHREAD_LDFLAGS "-pthread")
-+    elseif(ORBIS OR PROSPERO)
-+      # pthreads are in libkernel, which every program links
-+      set(PTHREAD_CFLAGS "-D_REENTRANT -D_THREAD_SAFE")
-+      set(PTHREAD_LDFLAGS "")
-     elseif(BSDI)
-       set(PTHREAD_CFLAGS "-D_REENTRANT -D_THREAD_SAFE")
-       set(PTHREAD_LDFLAGS "")
 diff --git a/docs/README-sce.md b/docs/README-sce.md
 new file mode 100644
-index 0000000000..688416f0cc
+index 0000000000..4ea0d56ef5
 --- /dev/null
 +++ b/docs/README-sce.md
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,120 @@
 +PS4 and PS5
 +===========
 +SDL port for the Sony PlayStation 4 and 5, built with the homebrew SDKs. The
@@ -330,9 +303,6 @@ index 0000000000..688416f0cc
 +  outside a package, `/data/`); `SDL_GetPrefPath()` is in
 +  `$XDG_DATA_HOME`, else, on the PS5, in the user's `/user/home/` folder.
 +* Locale: the system language. `SDL_OpenURL()` opens the web browser.
-+
-+libSceAudioOut, libSceKeyboard and libSceImeDialog have no link stubs in the
-+PS4's SDK: SDL loads them with libSceSysmodule when it first needs them.
 diff --git a/include/SDL_config.h.cmake b/include/SDL_config.h.cmake
 index 64b8413c8c..8a9edb8080 100644
 --- a/include/SDL_config.h.cmake
@@ -370,14 +340,14 @@ index 64b8413c8c..8a9edb8080 100644
  
  /* Enable misc subsystem */
 diff --git a/include/SDL_hints.h b/include/SDL_hints.h
-index 6713d01fea..18aaf4ae23 100644
+index 6713d01fea..2369a8351a 100644
 --- a/include/SDL_hints.h
 +++ b/include/SDL_hints.h
 @@ -2237,6 +2237,9 @@ extern "C" {
   */
  #define SDL_HINT_VIDEO_EGL_ALLOW_TRANSPARENCY "SDL_VIDEO_EGL_ALLOW_TRANSPARENCY"
  
-+/* visible size: the stream's own dimensions if they fit, otherwise what the decoder reports */
++/* Whether an OpenGL window with 10 bits per component shows HDR10, if the screen takes it: "0" (default) or "1". */
 +#define SDL_HINT_VIDEO_PS4_HDR "SDL_VIDEO_PS4_HDR"
 +
  /**
@@ -462,10 +432,10 @@ index 6e8de52915..f9267f9a46 100644
  extern AudioBootStrap N3DSAUDIO_bootstrap;
 diff --git a/src/core/sce/SDL_sce.c b/src/core/sce/SDL_sce.c
 new file mode 100644
-index 0000000000..4fb61412b6
+index 0000000000..e7cd6325a2
 --- /dev/null
 +++ b/src/core/sce/SDL_sce.c
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,93 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -490,8 +460,6 @@ index 0000000000..4fb61412b6
 +
 +#ifdef __SCE__
 +
-+#include <dlfcn.h>
-+
 +#include "SDL_error.h"
 +
 +#include "SDL_sce.h"
@@ -499,56 +467,6 @@ index 0000000000..4fb61412b6
 +#define SCE_USER_SERVICE_ERROR_ALREADY_INITIALIZED 0x80960003
 +
 +extern int scePadInit(void);
-+
-+#ifdef __PS4__
-+
-+extern int sceSysmoduleLoadModule(Uint16 id);
-+extern int sceSysmoduleLoadModuleInternal(Uint32 id);
-+
-+void *SCE_LoadSystemModule(Uint32 sysmodule_id, const char *filename)
-+{
-+    void *handle;
-+    int err;
-+
-+    if (sysmodule_id & 0x80000000) {
-+        err = sceSysmoduleLoadModuleInternal(sysmodule_id);
-+    } else {
-+        err = sceSysmoduleLoadModule((Uint16)sysmodule_id);
-+    }
-+    if (err < 0) {
-+        SDL_SetError("Couldn't load %s: sceSysmoduleLoadModule: 0x%08x",
-+                     filename, (unsigned)err);
-+        return NULL;
-+    }
-+
-+    handle = dlopen(filename, RTLD_NOW | RTLD_LOCAL);
-+    if (!handle) {
-+        const char *reason = dlerror();
-+        SDL_SetError("Couldn't load %s: %s", filename,
-+                     reason ? reason : "dlopen() failed");
-+        return NULL;
-+    }
-+
-+    return handle;
-+}
-+
-+void *SCE_LookupFunction(void *module, const char *name)
-+{
-+    void *symbol;
-+
-+    if (!module) {
-+        SDL_SetError("Couldn't find %s: the library is not loaded", name);
-+        return NULL;
-+    }
-+
-+    symbol = dlsym(module, name);
-+    if (!symbol) {
-+        SDL_SetError("Couldn't find %s", name);
-+    }
-+    return symbol;
-+}
-+
-+#endif /* __PS4__ */
 +
 +int SCE_InitUserService(void)
 +{
@@ -613,10 +531,10 @@ index 0000000000..4fb61412b6
 +/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/core/sce/SDL_sce.h b/src/core/sce/SDL_sce.h
 new file mode 100644
-index 0000000000..4bb7d2f45a
+index 0000000000..ed4b21d38b
 --- /dev/null
 +++ b/src/core/sce/SDL_sce.h
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,69 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -655,23 +573,6 @@ index 0000000000..4bb7d2f45a
 +#define SCE_USER_ID_SYSTEM  0xff
 +#define SCE_USER_ID_INVALID (-1)
 +#define SCE_MAX_LOGIN_USERS 4
-+
-+/* libSceSysmodule ids */
-+#define SCE_SYSMODULE_IME_DIALOG               0x0096
-+#define SCE_SYSMODULE_KEYBOARD                 0x0106
-+#define SCE_SYSMODULE_INTERNAL_AUDIOOUT        0x80000001
-+#define SCE_SYSMODULE_INTERNAL_COMMON_DIALOG   0x80000018
-+
-+#ifdef __PS4__
-+/* Loads a system library that the SDK has no stubs for, or returns NULL with the error set */
-+extern void *SCE_LoadSystemModule(Uint32 sysmodule_id, const char *filename);
-+extern void *SCE_LookupFunction(void *module, const char *name);
-+#define SCE_LoadFunction(module, name) SCE_LookupFunction(module, #name)
-+#else
-+/* The PS5's SDK has stubs, so the functions are linked */
-+#define SCE_LoadSystemModule(sysmodule_id, filename) ((void *)filename)
-+#define SCE_LoadFunction(module, name) ((void *)name)
-+#endif
 +
 +/* sceUserServiceInitialize(), once; it is fine to call it again. */
 +extern int SCE_InitUserService(void);
