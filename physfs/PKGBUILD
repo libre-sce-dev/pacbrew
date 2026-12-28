@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-physfs
 pkgver=3.2.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Portable and flexible I/O abstraction for archives'
 arch=('ps4' 'ps5')
 url='https://icculus.org/physfs'
@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/icculus/physfs/archive/refs/tags/release-$pkgver.tar.gz"
 	'0001-the-base-user-and-preference-directories-on-the-consoles.patch')
 sha256sums=('1991500eaeb8d5325e3a8361847ff3bf8e03ec89252b7915e1f25b3f8ab5d560'
-	    '6ac055010de50a5534209df6b95008a86f1486db05dc83bf806b2cc8f5e516f5')
+	    'baa216f010b9f526270bcd15659afeaf948039f576cb8642b21d1a0553c3076b')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
 

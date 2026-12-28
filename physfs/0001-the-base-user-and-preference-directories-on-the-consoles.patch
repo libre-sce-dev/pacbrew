@@ -1,156 +1,58 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
 Date: Sat, 14 Nov 2026 00:00:00 +0000
-Subject: [PATCH] The base, user and preference directories on the PS4 and PS5
+Subject: [PATCH] The base and user directories on the PS4 and PS5
 
-PHYSFS_PLATFORM_SCE is defined for the compilers of the homebrew SDKs for
-the PS4 and PS5 (__SCE__), on top of the FreeBSD platform it already gets.
+PHYSFS_init() fails without either of them.
 
-The base directory is found as SDL_GetBasePath() finds it, so a program
-using both gets the same folder from each: the folder of argv[0] when it
-has one (an ELF started from a file), otherwise the package's /app0/,
-otherwise the current folder. KERN_PROC_PATHNAME is not asked: the PS5
-doesn't allow it for PS4 apps.
+The base directory is /app0/ in a package. KERN_PROC_PATHNAME, which is used
+on FreeBSD, is not allowed for PS4 apps on the PS5.
 
-The user directory, without which PHYSFS_init() fails, is $HOME when it
-is set. It isn't, and there are no users in the password database, so
-otherwise it is the folder SDL2main keeps the XDG base directories in
-(the parent of $XDG_DATA_HOME), otherwise /download0 when it is there,
-otherwise /data, which is not always mounted.
-
-The preference directory is in $XDG_DATA_HOME, otherwise in /download0
-when it is there, otherwise in the user directory.
+$HOME is not set, and the password database has no users, so the user
+directory is the title's download data, or /data/ without any. The preference
+directory is in $XDG_DATA_HOME, which SDL2main sets, or in the user directory.
 
 ---
- src/physfs_platform_posix.c | 39 +++++++++++++++++++++++++++++
- src/physfs_platform_unix.c  | 49 ++++++++++++++++++++++++++++++++++++-
- src/physfs_platforms.h      |  3 +++
- 3 files changed, 90 insertions(+), 1 deletion(-)
+ src/physfs_platform_posix.c | 6 ++++++
+ src/physfs_platform_unix.c  | 9 ++++++++-
+ 2 files changed, 14 insertions(+), 1 deletion(-)
 
 diff --git a/src/physfs_platform_posix.c b/src/physfs_platform_posix.c
-index 7ba5e10..4a4090b 100644
+index 7ba5e10..294481b 100644
 --- a/src/physfs_platform_posix.c
 +++ b/src/physfs_platform_posix.c
-@@ -112,6 +112,45 @@ char *__PHYSFS_platformCalcUserDir(void)
+@@ -112,6 +112,12 @@ char *__PHYSFS_platformCalcUserDir(void)
      if (retval == NULL)
          retval = getUserDirByUID();
  
-+    #if defined(PHYSFS_PLATFORM_SCE)
-+    /* $HOME is not set: use the parent of $XDG_DATA_HOME, otherwise /download0 or /data. */
++    #if defined(__SCE__)
++    /* There is no $HOME and no user in the password database. */
 +    if (retval == NULL)
-+    {
-+        struct stat statbuf;
-+        const char *dir = NULL;
-+        size_t len = 0;
-+
-+        envr = getenv("XDG_DATA_HOME");
-+        if ((envr != NULL) && (*envr == '/'))
-+        {
-+            len = strlen(envr);
-+            while ((len > 1) && (envr[len - 1] == '/'))
-+                len--;  /* trailing slashes. */
-+            while ((len > 1) && (envr[len - 1] != '/'))
-+                len--;  /* last path component, keeping its slash. */
-+            dir = envr;
-+        } /* if */
-+        else if ((stat("/download0", &statbuf) != -1) && S_ISDIR(statbuf.st_mode))
-+        {
-+            dir = "/download0/";
-+            len = strlen(dir);
-+        } /* else if */
-+        else if ((stat("/data", &statbuf) != -1) && S_ISDIR(statbuf.st_mode))
-+        {
-+            dir = "/data/";
-+            len = strlen(dir);
-+        } /* else if */
-+
-+        if (dir != NULL)
-+        {
-+            retval = (char *) allocator.Malloc(len + 1);
-+            BAIL_IF(!retval, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
-+            memcpy(retval, dir, len);
-+            retval[len] = '\0';
-+        } /* if */
-+    } /* if */
++        retval = __PHYSFS_strdup((access("/download0", F_OK) == 0) ? "/download0/" : "/data/");
 +    #endif
 +
      return retval;
  } /* __PHYSFS_platformCalcUserDir */
  
 diff --git a/src/physfs_platform_unix.c b/src/physfs_platform_unix.c
-index 10d93a7..5c9a1ee 100644
+index 10d93a7..8ad553b 100644
 --- a/src/physfs_platform_unix.c
 +++ b/src/physfs_platform_unix.c
-@@ -253,7 +253,37 @@ char *__PHYSFS_platformCalcBaseDir(const char *argv0)
+@@ -253,7 +253,14 @@ char *__PHYSFS_platformCalcBaseDir(const char *argv0)
  
      /* Try to avoid using argv0 unless forced to. Try system-specific stuff. */
  
 -    #if defined(PHYSFS_PLATFORM_FREEBSD)
-+    #if defined(PHYSFS_PLATFORM_SCE)
-+    {
-+        /* The folder of argv[0] if it has one, otherwise /app0/, otherwise the current folder. */
-+        char dirname[PATH_MAX];
-+        struct stat st;
-+
-+        if ((argv0 != NULL) && (strchr(argv0, '/') != NULL))
-+        {
-+            if (argv0[0] == '/')
-+                retval = __PHYSFS_strdup(argv0);
-+            else if (getcwd(dirname, sizeof (dirname)) != NULL)
-+            {
-+                const size_t len = strlen(dirname) + strlen(argv0) + 2;
-+                retval = (char *) allocator.Malloc(len);
-+                BAIL_IF(!retval, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
-+                snprintf(retval, len, "%s/%s", dirname, argv0);
-+            } /* else if */
-+        } /* if */
-+        else if ((stat("/app0/", &st) == 0) && S_ISDIR(st.st_mode))
-+            return __PHYSFS_strdup("/app0/");
-+        else if (getcwd(dirname, sizeof (dirname)) != NULL)
-+        {
-+            const size_t len = strlen(dirname) + 2;
-+            retval = (char *) allocator.Malloc(len);
-+            BAIL_IF(!retval, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
-+            snprintf(retval, len, "%s%s", dirname,
-+                     (len > 2 && dirname[len - 3] == '/') ? "" : "/");
-+            return retval;
-+        } /* else if */
-+    }
++    #if defined(__SCE__)
++    /* KERN_PROC_PATHNAME is not allowed for PS4 apps on the PS5. */
++    if (access("/app0/eboot.bin", F_OK) == 0)
++        return __PHYSFS_strdup("/app0/");
++    /* A program that was sent to the console has no folder of its own. */
++    if ((argv0 == NULL) || (strchr(argv0, '/') == NULL))
++        return __PHYSFS_strdup("/data/");
 +    #elif defined(PHYSFS_PLATFORM_FREEBSD)
      {
          char fullpath[PATH_MAX];
          size_t buflen = sizeof (fullpath);
-@@ -346,6 +376,16 @@ char *__PHYSFS_platformCalcPrefDir(const char *org, const char *app)
-     char *retval = NULL;
-     size_t len = 0;
- 
-+    #if defined(PHYSFS_PLATFORM_SCE)
-+    /* SDL2main may set $XDG_DATA_HOME up before main(), otherwise use /download0. */
-+    if (!envr)
-+    {
-+        struct stat st;
-+        if ((stat("/download0", &st) == 0) && S_ISDIR(st.st_mode))
-+            envr = "/download0";
-+    } /* if */
-+    #endif
-+
-     if (!envr)
-     {
-         /* You end up with "$HOME/.local/share/Game Name 2" */
-diff --git a/src/physfs_platforms.h b/src/physfs_platforms.h
-index 1ac17d9..17cc3d5 100644
---- a/src/physfs_platforms.h
-+++ b/src/physfs_platforms.h
-@@ -54,6 +54,9 @@
- #  define PHYSFS_PLATFORM_UNIX 1
- #  define PHYSFS_PLATFORM_POSIX 1
- #elif defined(__FreeBSD__) || defined(__FreeBSD_kernel__) || defined(__DragonFly__)
-+#  if defined(__SCE__)
-+#    define PHYSFS_PLATFORM_SCE 1
-+#  endif
- #  define PHYSFS_PLATFORM_FREEBSD 1
- #  define PHYSFS_PLATFORM_BSD 1
- #  define PHYSFS_PLATFORM_UNIX 1
 -- 
 2.43.0
-

@@ -8,13 +8,13 @@ Subject: [PATCH 4/4] ps4, ps5: a video driver on Mesa: OpenGL, OpenGL ES and
  src/video/sce/SDL_scekeyboard.c | 440 ++++++++++++++++++++++++++++++++
  src/video/sce/SDL_scekeyboard.h |  43 ++++
  src/video/sce/SDL_sceopengles.c | 182 +++++++++++++
- src/video/sce/SDL_sceremote.c   | 234 +++++++++++++++++
+ src/video/sce/SDL_sceremote.c   | 183 +++++++++++++
  src/video/sce/SDL_sceremote.h   |  32 +++
  src/video/sce/SDL_scevideo.c    | 229 +++++++++++++++++
- src/video/sce/SDL_scevideo.h    |  66 +++++
+ src/video/sce/SDL_scevideo.h    |  65 +++++
  src/video/sce/SDL_scevulkan.c   | 214 ++++++++++++++++
  src/video/sce/SDL_scevulkan.h   |  43 ++++
- 9 files changed, 1483 insertions(+)
+ 9 files changed, 1431 insertions(+)
  create mode 100644 src/video/sce/SDL_scekeyboard.c
  create mode 100644 src/video/sce/SDL_scekeyboard.h
  create mode 100644 src/video/sce/SDL_sceopengles.c
@@ -710,10 +710,10 @@ index 0000000000..374e5b1dd5
 +/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_sceremote.c b/src/video/sce/SDL_sceremote.c
 new file mode 100644
-index 0000000000..9a7b5fe4d5
+index 0000000000..f95ee17728
 --- /dev/null
 +++ b/src/video/sce/SDL_sceremote.c
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,183 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -746,51 +746,6 @@ index 0000000000..9a7b5fe4d5
 +#include "../../joystick/sce/SDL_scejoystick.h"
 +
 +#include "SDL_sceremote.h"
-+
-+/* Changes are logged to /dev/klog, to find out what a key that gives nothing sends */
-+static SDL_bool remote_logged = SDL_FALSE;
-+static int remote_last_err = 0;
-+static SCE_PadData remote_last_pad;
-+
-+static void SCE_Remote_Log(SDL_PRINTF_FORMAT_STRING const char *fmt, ...) SDL_PRINTF_VARARG_FUNC(1);
-+
-+static void SCE_Remote_Log(SDL_PRINTF_FORMAT_STRING const char *fmt, ...)
-+{
-+    char msg[256];
-+    va_list ap;
-+    int n;
-+
-+    n = SDL_snprintf(msg, sizeof(msg), "<118>[SDL] remote: ");
-+    va_start(ap, fmt);
-+    SDL_vsnprintf(msg + n, sizeof(msg) - n - 1, fmt, ap);
-+    va_end(ap);
-+    SDL_strlcat(msg, "\n", sizeof(msg));
-+    sceKernelDebugOutText(0, msg);
-+}
-+
-+static void SCE_Remote_LogState(int err, const SCE_PadData *pad)
-+{
-+    const Uint8 *d = pad->deviceUniqueData;
-+
-+    if (remote_logged && err == remote_last_err &&
-+        pad->connected == remote_last_pad.connected &&
-+        pad->buttons == remote_last_pad.buttons &&
-+        pad->deviceUniqueDataLen == remote_last_pad.deviceUniqueDataLen &&
-+        SDL_memcmp(d, remote_last_pad.deviceUniqueData, sizeof(pad->deviceUniqueData)) == 0) {
-+        return;
-+    }
-+    remote_logged = SDL_TRUE;
-+    remote_last_err = err;
-+    remote_last_pad = *pad;
-+
-+    if (err != 0) {
-+        SCE_Remote_Log("scePadReadState: 0x%08x", (unsigned)err);
-+        return;
-+    }
-+    SCE_Remote_Log("connected=%u buttons=0x%08x len=%u data=%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
-+                   pad->connected, (unsigned)pad->buttons, pad->deviceUniqueDataLen,
-+                   d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10], d[11]);
-+}
 +
 +static const struct
 +{
@@ -878,7 +833,6 @@ index 0000000000..9a7b5fe4d5
 +        return 0;
 +    }
 +    SDL_zeroa(remote_keys);
-+    remote_logged = SDL_FALSE;
 +
 +    if (SCE_InitPad() < 0) {
 +        return -1;
@@ -889,11 +843,9 @@ index 0000000000..9a7b5fe4d5
 +        handle = scePadGetHandle(SCE_USER_ID_SYSTEM, SCE_PAD_PORT_TYPE_REMOTE_CONTROL, 0);
 +    }
 +    if (handle < 0) {
-+        SCE_Remote_Log("scePadOpen: 0x%08x, no remote", (unsigned)handle);
 +        return SDL_SetError("scePadOpen: 0x%08x", (unsigned)handle);
 +    }
 +    remote_handle = handle;
-+    SCE_Remote_Log("opened, handle %d", handle);
 +
 +    return 0;
 +}
@@ -903,7 +855,6 @@ index 0000000000..9a7b5fe4d5
 +    Uint8 keys[SDL_NUM_SCANCODES];
 +    SCE_PadData pad;
 +    Uint8 code;
-+    int err;
 +    int i;
 +
 +    if (remote_handle < 0) {
@@ -913,9 +864,7 @@ index 0000000000..9a7b5fe4d5
 +    /* On a read error or with no remote, everything is let go of. */
 +    SDL_zeroa(keys);
 +    SDL_zero(pad);
-+    err = scePadReadState(remote_handle, &pad);
-+    SCE_Remote_LogState(err, &pad);
-+    if (err == 0 && pad.connected) {
++    if (scePadReadState(remote_handle, &pad) == 0 && pad.connected) {
 +        for (i = 0; i < (int)SDL_arraysize(remote_button_map); i++) {
 +            if (pad.buttons & remote_button_map[i].button) {
 +                keys[remote_button_map[i].scancode] = 1;
@@ -1223,10 +1172,10 @@ index 0000000000..76114a23e7
 +/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_scevideo.h b/src/video/sce/SDL_scevideo.h
 new file mode 100644
-index 0000000000..f815f72338
+index 0000000000..ce1e14af9d
 --- /dev/null
 +++ b/src/video/sce/SDL_scevideo.h
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,65 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
@@ -1277,7 +1226,6 @@ index 0000000000..f815f72338
 +    SDL_bool hdr;     /* the surface is in HDR10 */
 +    SDL_bool can_hdr; /* the config and the display can show HDR10 */
 +#endif
-+    int unused;
 +} SDL_WindowData;
 +
 +#ifdef SDL_VIDEO_OPENGL_EGL

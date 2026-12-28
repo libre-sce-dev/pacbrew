@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-sdl2
 pkgver=2.32.10
-pkgrel=13
+pkgrel=14
 pkgdesc='A library for portable low-level access to video, audio, joysticks...'
 arch=('ps4' 'ps5')
 url='https://libsdl.org'
@@ -14,10 +14,10 @@ source=("SDL::git+https://github.com/libsdl-org/SDL.git#tag=release-${pkgver}"
 	'0003-ps4-ps5-a-joystick-driver-for-the-DualShock-4-and-Du.patch'
 	'0004-ps4-ps5-a-video-driver-on-Mesa-OpenGL-OpenGL-ES-and-.patch')
 sha256sums=('SKIP'
-	    '97d070147eb3158efe60f1c608abed50ce387156e48f919776fa8bc5db171b56'
+	    'ff51a9631abebad4d98135393c2930e0a9a855ec89cc28964b73d6346b5f9792'
 	    'fbf2ba21428fe1e6512a23797e590bd6bcb3ed29be8523d598d56fd24b6dbcfa'
 	    'df19090404479b3ea40881b815c52249f93280f892e136da4343c492aa112755'
-	    'fc8aad0b5aaed15d673e785c23f978e396344e3928b7ccbc5ec7b962294edfb7')
+	    '5e0b675f3d64084cec41fd4c9616653cf91bf51df7c2446360227668d69f1b5b')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
 # SDL loads the libraries of Mesa when a program asks for them
