@@ -8,6 +8,7 @@ Subject: [PATCH 1/8] build, util: support the PS4 and the PS5
  meson.build                        |  41 ++++++-
  meson.options                      |  11 +-
  src/c11/threads.h                  |  57 +++++----
+ src/util/disk_cache_os.c           |   3 +-
  src/util/futex.c                   |  31 +++++
  src/util/mesa_cache_db.c           | 180 ++++++++++++++++++++++++-----
  src/util/mesa_cache_db.h           |  13 +++
@@ -15,7 +16,7 @@ Subject: [PATCH 1/8] build, util: support the PS4 and the PS5
  src/util/mesa_cache_db_multipart.h |   2 +
  src/util/os_file.c                 |   4 +-
  src/vulkan/runtime/vk_device.c     |   2 +-
- 11 files changed, 413 insertions(+), 79 deletions(-)
+ 12 files changed, 415 insertions(+), 80 deletions(-)
 
 diff --git a/docs/envvars.rst b/docs/envvars.rst
 index 42f4541..8eff82d 100644
@@ -254,6 +255,20 @@ index c849f38..b8a8b28 100644
  
  #ifdef __cplusplus
  }
+diff --git a/src/util/disk_cache_os.c b/src/util/disk_cache_os.c
+index 66a3f5b..b1d9496 100644
+--- a/src/util/disk_cache_os.c
++++ b/src/util/disk_cache_os.c
+@@ -1128,7 +1128,8 @@ disk_cache_mmap_cache_index(void *mem_ctx, struct disk_cache *cache)
+        */
+       int ret = posix_fallocate(fd, 0, size);
+       if (ret != 0) {
+-         if (ret == EOPNOTSUPP) {
++         /* The PS4's and PS5's kernels have no posix_fallocate(). */
++         if (ret == EOPNOTSUPP || ret == ENOSYS) {
+             if (ftruncate(fd, size) == -1)
+                goto path_fail;
+          } else {
 diff --git a/src/util/futex.c b/src/util/futex.c
 index df3e949..ccb5871 100644
 --- a/src/util/futex.c
