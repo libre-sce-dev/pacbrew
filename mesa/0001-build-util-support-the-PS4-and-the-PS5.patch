@@ -5,22 +5,18 @@ Subject: [PATCH 1/8] build, util: support the PS4 and the PS5
 
 ---
  docs/envvars.rst                   |   7 ++
- meson.build                        |  42 ++++++-
+ meson.build                        |  41 ++++++-
  meson.options                      |  11 +-
  src/c11/threads.h                  |  57 +++++----
  src/util/disk_cache_os.c           |  36 +++++-
  src/util/futex.c                   |  31 +++++
- src/util/memstream.c               |  25 +++-
- src/util/memstream.h               |   9 +-
  src/util/mesa_cache_db.c           | 191 ++++++++++++++++++++++++-----
  src/util/mesa_cache_db.h           |  13 ++
  src/util/mesa_cache_db_multipart.c | 153 ++++++++++++++++++++---
  src/util/mesa_cache_db_multipart.h |   2 +
  src/util/os_file.c                 |   4 +-
- src/util/u_cpu_detect.c            |   3 +-
- src/util/u_thread.h                |   2 +-
  src/vulkan/runtime/vk_device.c     |   2 +-
- 16 files changed, 496 insertions(+), 92 deletions(-)
+ 12 files changed, 464 insertions(+), 84 deletions(-)
 
 diff --git a/docs/envvars.rst b/docs/envvars.rst
 index 42f4541..8eff82d 100644
@@ -41,7 +37,7 @@ index 42f4541..8eff82d 100644
  
     Mesa-DB cache eviction algorithm calculates weighted score for the
 diff --git a/meson.build b/meson.build
-index d6e3a8b..78ca1f1 100644
+index d6e3a8b..b5f8775 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -339,6 +339,21 @@ if freedreno_kmds.length() != 0 and freedreno_kmds != [ 'msm' ] and with_freedre
@@ -127,15 +123,7 @@ index d6e3a8b..78ca1f1 100644
  ].contains(true)
  
  dep_clc = null_dep
-@@ -1620,6 +1646,7 @@ foreach h : ['xlocale.h', 'linux/futex.h', 'endian.h', 'dlfcn.h', 'sys/shm.h',
- endforeach
- 
- functions_to_detect = {
-+  'open_memstream': '#include <stdio.h>',
-   'strtof': '',
-   'mkostemp': '',
-   'memfd_create': '#include <sys/mman.h>',
-@@ -1683,6 +1710,11 @@ if cc.has_function('thrd_create', prefix: '#include <threads.h>')
+@@ -1683,6 +1709,11 @@ if cc.has_function('thrd_create', prefix: '#include <threads.h>')
    endif
  endif
  
@@ -147,7 +135,7 @@ index d6e3a8b..78ca1f1 100644
  if cc.has_header_symbol('errno.h', 'program_invocation_name',
                          args : '-D_GNU_SOURCE')
     pre_args += '-DHAVE_PROGRAM_INVOCATION_NAME'
-@@ -1897,7 +1929,7 @@ _drm_ver = '2.4.109'
+@@ -1897,7 +1928,7 @@ _drm_ver = '2.4.109'
  
  _libdrm_checks = [
    ['intel', with_gallium_i915],
@@ -411,100 +399,6 @@ index df3e949..ccb5871 100644
  #elif defined(__OpenBSD__)
  
  #include <sys/futex.h>
-diff --git a/src/util/memstream.c b/src/util/memstream.c
-index bd909b7..dbcb88f 100644
---- a/src/util/memstream.c
-+++ b/src/util/memstream.c
-@@ -63,6 +63,17 @@ u_memstream_open(struct u_memstream *mem, char **bufp, size_t *sizep)
-    }
- 
-    return success;
-+#elif defined(U_MEMSTREAM_TMPFILE)
-+   FILE *const f = tmpfile();
-+   if (!f)
-+      return false;
-+
-+   *bufp = NULL;
-+   *sizep = 0;
-+   mem->f = f;
-+   mem->bufp = bufp;
-+   mem->sizep = sizep;
-+   return true;
- #else
-    FILE *const f = open_memstream(bufp, sizep);
-    mem->f = f;
-@@ -70,7 +81,7 @@ u_memstream_open(struct u_memstream *mem, char **bufp, size_t *sizep)
- #endif
- }
- 
--#ifdef _WIN32
-+#ifdef U_MEMSTREAM_TMPFILE
- static void
- u_memstream_update_buffer(struct u_memstream *mem)
- {
-@@ -84,18 +95,22 @@ u_memstream_update_buffer(struct u_memstream *mem)
-       fseek(f, 0, SEEK_SET);
-       fread(*mem->bufp, 1, size, f);
-       (*mem->bufp)[size] = '\0';
-+   } else if (*mem->bufp == NULL) {
-+      *mem->bufp = calloc(1, 1);
-    }
-    *mem->sizep = size;
- }
--#endif /* _WIN32 */
-+#endif /* U_MEMSTREAM_TMPFILE */
- 
- void
- u_memstream_close(struct u_memstream *mem)
- {
-    FILE *const f = mem->f;
- 
--#ifdef _WIN32
-+#ifdef U_MEMSTREAM_TMPFILE
-    u_memstream_update_buffer(mem);
-+#endif
-+#ifdef _WIN32
-    remove(mem->temp);
- #endif
- 
-@@ -105,10 +120,10 @@ u_memstream_close(struct u_memstream *mem)
- int
- u_memstream_flush(struct u_memstream *mem)
- {
--#ifndef _WIN32
-+#ifndef U_MEMSTREAM_TMPFILE
-    return fflush(mem->f);
- #else
-    u_memstream_update_buffer(mem);
-    return 0;
--#endif /* _WIN32 */
-+#endif /* U_MEMSTREAM_TMPFILE */
- }
-diff --git a/src/util/memstream.h b/src/util/memstream.h
-index 42f374c..2231dbf 100644
---- a/src/util/memstream.h
-+++ b/src/util/memstream.h
-@@ -43,12 +43,19 @@
- extern "C" {
- #endif
- 
-+/* Without open_memstream, the stream is a temporary file. */
-+#if defined(_WIN32) || !defined(HAVE_OPEN_MEMSTREAM)
-+#define U_MEMSTREAM_TMPFILE 1
-+#endif
-+
- struct u_memstream
- {
-    FILE *f;
--#ifdef _WIN32
-+#ifdef U_MEMSTREAM_TMPFILE
-    char **bufp;
-    size_t *sizep;
-+#endif
-+#ifdef _WIN32
-    char temp[PATH_MAX];
- #endif
- };
 diff --git a/src/util/mesa_cache_db.c b/src/util/mesa_cache_db.c
 index 0daac81..dea0e20 100644
 --- a/src/util/mesa_cache_db.c
@@ -1129,33 +1023,6 @@ index 7d99383..db3257a 100644
     int mib[] = { CTL_KERN, KERN_FILE };
     size_t len;
     if (sysctl(mib, ARRAY_SIZE(mib), NULL, &len, NULL, 0))
-diff --git a/src/util/u_cpu_detect.c b/src/util/u_cpu_detect.c
-index 451881d..c017061 100644
---- a/src/util/u_cpu_detect.c
-+++ b/src/util/u_cpu_detect.c
-@@ -780,7 +780,8 @@ _util_cpu_detect_once(void)
-       available_cpus = MAX2(1, system_info.dwNumberOfProcessors);
-    }
- #elif DETECT_OS_POSIX
--#  if defined(HAS_SCHED_GETAFFINITY)
-+   /* The PS4's libc has sched_getaffinity() but not CPU_COUNT(). */
-+#  if defined(HAS_SCHED_GETAFFINITY) && !defined(__ORBIS__)
-    {
-       /* sched_setaffinity() can be used to further restrict the number of
-        * CPUs on which the process can run.  Use sched_getaffinity() to
-diff --git a/src/util/u_thread.h b/src/util/u_thread.h
-index 57ebdc5..d5e1d02 100644
---- a/src/util/u_thread.h
-+++ b/src/util/u_thread.h
-@@ -45,7 +45,7 @@
-  * still want to use normal TLS (which involves a function call, but not the
-  * expensive pthread_getspecific() or its equivalent).
-  */
--#if DETECT_OS_APPLE
-+#if DETECT_OS_APPLE || defined(__PROSPERO__) /* its C++ thread_local needs _ZTH symbols across libraries */
- /* Apple Clang emits wrappers when using thread_local that break module linkage,
-  * but not with __thread
-  */
 diff --git a/src/vulkan/runtime/vk_device.c b/src/vulkan/runtime/vk_device.c
 index 1b422dc..fde0f43 100644
 --- a/src/vulkan/runtime/vk_device.c
