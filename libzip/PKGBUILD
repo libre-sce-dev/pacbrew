@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-libzip
 pkgver=1.12.1
-pkgrel=2
+pkgrel=3
 pkgdesc="C library for reading, creating, and modifying zip archives"
 url="https://libzip.org"
 license=('BSD')
@@ -21,11 +21,6 @@ build() {
     cd libzip-$pkgver
 
     ${CMAKE} -DCMAKE_BUILD_TYPE=Release \
-	     -DHAVE_MEMCPY_S=NO \
-	     -DHAVE_STRNCPY_S=NO \
-	     -DHAVE_STRERRORLEN_S=NO \
-	     -DHAVE_STRERROR_S=NO \
-	     -DHAVE_FTS_OPEN=NO \
 	     -DBUILD_TOOLS=OFF \
 	     -DBUILD_REGRESS=OFF \
 	     -DBUILD_OSSFUZZ=OFF \

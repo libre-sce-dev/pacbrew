@@ -2,26 +2,16 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-dav1d
 pkgver=1.5.5
-pkgrel=1
+pkgrel=2
 pkgdesc='AV1 cross-platform decoder focused on speed and correctness'
 url='https://code.videolan.org/videolan/dav1d'
 arch=('ps4' 'ps5')
 license=('BSD-2-Clause')
 options=(!strip !libtool staticlibs)
-source=("https://code.videolan.org/videolan/dav1d/-/archive/${pkgver}/dav1d-${pkgver}.tar.gz"
-	'0001-thread.h-let-pthread_np.h-include-sys-param.h-on-FreeBSD.patch')
-sha256sums=('76ad07ab121d68407b64a6f50f540c90ca0b066d178bdc9adbea14acf4ce25a9'
-	    '455e1576ecccf5aff3e7bcc0ae27219437d7d118afaf4e294b19dea121155268')
+source=("https://code.videolan.org/videolan/dav1d/-/archive/${pkgver}/dav1d-${pkgver}.tar.gz")
+sha256sums=('76ad07ab121d68407b64a6f50f540c90ca0b066d178bdc9adbea14acf4ce25a9')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
-
-prepare() {
-    cd dav1d-${pkgver}
-    local p
-    for p in "${srcdir}"/[0-9][0-9][0-9][0-9]-*.patch; do
-	patch -Np1 -i "$p"
-    done
-}
 
 build() {
     source "${TOOLCHAIN}"

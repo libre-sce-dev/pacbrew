@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-sqlite
 pkgver=3.54.1
-pkgrel=2
+pkgrel=3
 pkgdesc="A C library that implements an SQL database engine"
 arch=('ps4' 'ps5')
 license=('LicenseRef-Sqlite')
@@ -21,7 +21,7 @@ build() {
 
     ./configure --prefix="${PREFIX}" --host=x86_64-pc-freebsd \
 		--enable-static --disable-shared --disable-tcl
-    ${MAKE} sqlite3.h libsqlite3.a sqlite3.pc CFLAGS=-Dfdatasync=fsync
+    ${MAKE} sqlite3.h libsqlite3.a sqlite3.pc
 }
 
 package() {
