@@ -11,9 +11,9 @@ Subject: [PATCH 3/8] radv: add a PS4 winsys
  src/amd/vulkan/winsys/ps4/radv_ps4_platform.h |  89 +++
  src/amd/vulkan/winsys/ps4/radv_ps4_sync.c     | 204 +++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c   | 538 ++++++++++++++++
- src/amd/vulkan/winsys/ps4/radv_ps4_winsys.h   | 159 +++++
+ src/amd/vulkan/winsys/ps4/radv_ps4_winsys.h   | 160 +++++
  .../vulkan/winsys/radv_sce_winsys_public.h    |  32 +
- 9 files changed, 2444 insertions(+)
+ 9 files changed, 2445 insertions(+)
  create mode 100644 include/sce_system.h
  create mode 100644 src/amd/vulkan/winsys/ps4/radv_ps4_bo.c
  create mode 100644 src/amd/vulkan/winsys/ps4/radv_ps4_cs.c
@@ -1567,7 +1567,7 @@ index 0000000..ef5fd67
 +#endif /* RADV_PS4_PLATFORM_H */
 diff --git a/src/amd/vulkan/winsys/ps4/radv_ps4_sync.c b/src/amd/vulkan/winsys/ps4/radv_ps4_sync.c
 new file mode 100644
-index 0000000..c916c43
+index 0000000..b77285a
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps4/radv_ps4_sync.c
 @@ -0,0 +1,204 @@
@@ -1619,7 +1619,7 @@ index 0000000..c916c43
 +   sync->pending = pending;
 +   sync->seq = 0;
 +   if (pending)
-+      cnd_broadcast(&queue->sync_cond);
++      u_cnd_monotonic_broadcast(&queue->sync_cond);
 +   mtx_unlock(&queue->sync_lock);
 +}
 +
@@ -1649,7 +1649,7 @@ index 0000000..c916c43
 +   s->pending = false;
 +   s->seq = 0;
 +   if (d->pending)
-+      cnd_broadcast(&queue->sync_cond);
++      u_cnd_monotonic_broadcast(&queue->sync_cond);
 +   mtx_unlock(&queue->sync_lock);
 +   return VK_SUCCESS;
 +}
@@ -1711,7 +1711,7 @@ index 0000000..c916c43
 +      /* Wait for a signal to be submitted, polling running work every millisecond. */
 +      const uint64_t wake = MIN2(abs_timeout_ns, now + 1000000);
 +      const struct timespec until = {.tv_sec = wake / 1000000000, .tv_nsec = wake % 1000000000};
-+      cnd_timedwait(&queue->sync_cond, &queue->sync_lock, &until);
++      u_cnd_monotonic_timedwait(&queue->sync_cond, &queue->sync_lock, &until);
 +   }
 +}
 +
@@ -1760,7 +1760,7 @@ index 0000000..c916c43
 +      sync->pending = true;
 +      sync->seq = seq;
 +   }
-+   cnd_broadcast(&queue->sync_cond);
++   u_cnd_monotonic_broadcast(&queue->sync_cond);
 +   mtx_unlock(&queue->sync_lock);
 +}
 +
@@ -1777,7 +1777,7 @@ index 0000000..c916c43
 +}
 diff --git a/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c b/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c
 new file mode 100644
-index 0000000..bfdd4b5
+index 0000000..d5e0f1d
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c
 @@ -0,0 +1,538 @@
@@ -1832,7 +1832,7 @@ index 0000000..bfdd4b5
 +   radv_ps4_cpu_flush();
 +   simple_mtx_init(&queue->submit_lock, mtx_plain);
 +   mtx_init(&queue->sync_lock, mtx_plain);
-+   cnd_init(&queue->sync_cond);
++   u_cnd_monotonic_init(&queue->sync_cond);
 +   simple_mtx_init(&queue->release_lock, mtx_plain);
 +   util_dynarray_init(&queue->releases, NULL);
 +
@@ -2321,10 +2321,10 @@ index 0000000..bfdd4b5
 +}
 diff --git a/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.h b/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.h
 new file mode 100644
-index 0000000..026a8e9
+index 0000000..d9e8154
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.h
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,160 @@
 +/*
 + * Copyright © 2026 John Törnblom
 + *
@@ -2338,6 +2338,7 @@ index 0000000..026a8e9
 +#include "winsys/radv_sce_winsys_public.h"
 +
 +#include "c11/threads.h"
++#include "util/cnd_monotonic.h"
 +#include "util/simple_mtx.h"
 +#include "util/u_dynarray.h"
 +
@@ -2381,7 +2382,7 @@ index 0000000..026a8e9
 +
 +   /* Signalled whenever a sync object is submitted for signalling. */
 +   mtx_t sync_lock;
-+   cnd_t sync_cond;
++   struct u_cnd_monotonic sync_cond;
 +
 +   /* Memory of destroyed buffers the GPU may still use, oldest first. */
 +   simple_mtx_t release_lock;

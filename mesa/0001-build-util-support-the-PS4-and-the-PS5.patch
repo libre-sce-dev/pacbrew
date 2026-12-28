@@ -8,15 +8,14 @@ Subject: [PATCH 1/8] build, util: support the PS4 and the PS5
  meson.build                        |  41 ++++++-
  meson.options                      |  11 +-
  src/c11/threads.h                  |  57 +++++----
- src/util/disk_cache_os.c           |  36 +++++-
  src/util/futex.c                   |  31 +++++
- src/util/mesa_cache_db.c           | 191 ++++++++++++++++++++++++-----
- src/util/mesa_cache_db.h           |  13 ++
- src/util/mesa_cache_db_multipart.c | 153 ++++++++++++++++++++---
+ src/util/mesa_cache_db.c           | 180 ++++++++++++++++++++++++-----
+ src/util/mesa_cache_db.h           |  13 +++
+ src/util/mesa_cache_db_multipart.c | 144 ++++++++++++++++++++---
  src/util/mesa_cache_db_multipart.h |   2 +
  src/util/os_file.c                 |   4 +-
  src/vulkan/runtime/vk_device.c     |   2 +-
- 12 files changed, 464 insertions(+), 84 deletions(-)
+ 11 files changed, 413 insertions(+), 79 deletions(-)
 
 diff --git a/docs/envvars.rst b/docs/envvars.rst
 index 42f4541..8eff82d 100644
@@ -255,94 +254,6 @@ index c849f38..b8a8b28 100644
  
  #ifdef __cplusplus
  }
-diff --git a/src/util/disk_cache_os.c b/src/util/disk_cache_os.c
-index 66a3f5b..a795e71 100644
---- a/src/util/disk_cache_os.c
-+++ b/src/util/disk_cache_os.c
-@@ -104,6 +104,25 @@ disk_cache_get_function_identifier(void *ptr, blake3_hasher *ctx)
- #include "util/ralloc.h"
- #include "util/rand_xor.h"
- 
-+/* On the consoles other users (e.g. the FTP service) must have access, whatever the umask. */
-+#if defined(__SCE__)
-+#define DISK_CACHE_DIR_MODE 0777
-+#define DISK_CACHE_FILE_MODE 0666
-+#else
-+#define DISK_CACHE_DIR_MODE 0700
-+#define DISK_CACHE_FILE_MODE 0644
-+#endif
-+
-+static void
-+disk_cache_share_file(UNUSED int fd)
-+{
-+#if defined(__SCE__)
-+   struct stat st;
-+   if (fstat(fd, &st) == 0 && (st.st_mode & 0777) != DISK_CACHE_FILE_MODE)
-+      fchmod(fd, DISK_CACHE_FILE_MODE);
-+#endif
-+}
-+
- /* Check if directory exists or if mkdir_if_needed param is set create a
-  * directory named 'path' if it does not already exist.
-  * This is for use by find_or_create_dir(). Use that instead.
-@@ -132,7 +151,11 @@ find_or_mkdir_if_needed(const char *path, bool mkdir_if_needed)
-    if (!mkdir_if_needed)
-       return -1;
- 
--   int ret = mkdir(path, 0700);
-+   int ret = mkdir(path, DISK_CACHE_DIR_MODE);
-+#if defined(__SCE__)
-+   if (ret == 0 && stat(path, &sb) == 0 && (sb.st_mode & 0777) != DISK_CACHE_DIR_MODE)
-+      chmod(path, DISK_CACHE_DIR_MODE);
-+#endif
-    if (ret == 0 || (ret == -1 && errno == EEXIST))
-      return 0;
- 
-@@ -784,7 +807,7 @@ disk_cache_write_item_to_disk(struct disk_cache_put_job *dc_job,
-    if (asprintf(&filename_tmp, "%s.tmp", filename) == -1)
-       goto done;
- 
--   fd = open(filename_tmp, O_WRONLY | O_CLOEXEC | O_CREAT, 0644);
-+   fd = open(filename_tmp, O_WRONLY | O_CLOEXEC | O_CREAT, DISK_CACHE_FILE_MODE);
- 
-    /* Make the two-character subdirectory within the cache as needed. */
-    if (fd == -1) {
-@@ -793,10 +816,11 @@ disk_cache_write_item_to_disk(struct disk_cache_put_job *dc_job,
- 
-       make_cache_file_directory(dc_job->cache, dc_job->key);
- 
--      fd = open(filename_tmp, O_WRONLY | O_CLOEXEC | O_CREAT, 0644);
-+      fd = open(filename_tmp, O_WRONLY | O_CLOEXEC | O_CREAT, DISK_CACHE_FILE_MODE);
-       if (fd == -1)
-          goto done;
-    }
-+   disk_cache_share_file(fd);
- 
-    /* With the temporary file open, we take an exclusive flock on
-     * it. If the flock fails, then another process still has the file
-@@ -1091,8 +1115,9 @@ disk_cache_touch_cache_user_marker(char *path)
- 
-    struct stat attr;
-    if (stat(marker_path, &attr) == -1) {
--      int fd = open(marker_path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
-+      int fd = open(marker_path, O_WRONLY | O_CREAT | O_CLOEXEC, DISK_CACHE_FILE_MODE);
-       if (fd != -1) {
-+         disk_cache_share_file(fd);
-          close(fd);
-       }
-    } else if (now - attr.st_mtime > 60 * 60 * 24 /* One day */) {
-@@ -1111,9 +1136,10 @@ disk_cache_mmap_cache_index(void *mem_ctx, struct disk_cache *cache)
-    if (path == NULL)
-       goto path_fail;
- 
--   fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
-+   fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, DISK_CACHE_FILE_MODE);
-    if (fd == -1)
-       goto path_fail;
-+   disk_cache_share_file(fd);
- 
-    struct stat sb;
-    if (fstat(fd, &sb) == -1)
 diff --git a/src/util/futex.c b/src/util/futex.c
 index df3e949..ccb5871 100644
 --- a/src/util/futex.c
@@ -400,18 +311,10 @@ index df3e949..ccb5871 100644
  
  #include <sys/futex.h>
 diff --git a/src/util/mesa_cache_db.c b/src/util/mesa_cache_db.c
-index 0daac81..dea0e20 100644
+index 0daac81..05b1fea 100644
 --- a/src/util/mesa_cache_db.c
 +++ b/src/util/mesa_cache_db.c
-@@ -16,6 +16,7 @@
- #include <stdlib.h>
- #include <string.h>
- #include <sys/file.h>
-+#include <sys/stat.h>
- #include <unistd.h>
- 
- #include "crc32.h"
-@@ -56,6 +57,8 @@ struct mesa_index_db_hash_entry {
+@@ -56,6 +56,8 @@ struct mesa_index_db_hash_entry {
     uint64_t last_access_time;
     uint32_t size;
     bool evicted;
@@ -420,7 +323,7 @@ index 0daac81..dea0e20 100644
  };
  
  static inline bool mesa_db_seek_end(FILE *file)
-@@ -113,6 +116,10 @@ mesa_db_lock(struct mesa_cache_db *db)
+@@ -113,6 +115,10 @@ mesa_db_lock(struct mesa_cache_db *db)
  {
     simple_mtx_lock(&db->flock_mtx);
  
@@ -431,7 +334,7 @@ index 0daac81..dea0e20 100644
     if (!mesa_db_reopen_file(&db->index) ||
         !mesa_db_reopen_file(&db->cache))
        goto close_files;
-@@ -139,11 +146,13 @@ close_files:
+@@ -139,11 +145,13 @@ close_files:
  static void
  mesa_db_unlock(struct mesa_cache_db *db)
  {
@@ -449,7 +352,7 @@ index 0daac81..dea0e20 100644
  
     simple_mtx_unlock(&db->flock_mtx);
  }
-@@ -412,15 +421,79 @@ mesa_db_reload(struct mesa_cache_db *db)
+@@ -412,6 +420,60 @@ mesa_db_reload(struct mesa_cache_db *db)
     return mesa_db_load(db, true);
  }
  
@@ -510,26 +413,7 @@ index 0daac81..dea0e20 100644
  static FILE *
  mesa_db_fopen(const char *path)
  {
-    /* The fopen("r+b") mode doesn't auto-create new file, hence we need to
-     * explicitly create the file first.
-     */
-+#if defined(__SCE__)
-+   /* Accessible to other users, see disk_cache_os.c. */
-+   int fd = open(path, O_CREAT | O_CLOEXEC | O_RDWR, 0666);
-+   if (fd < 0)
-+      return NULL;
-+   struct stat st;
-+   if (fstat(fd, &st) == 0 && (st.st_mode & 0777) != 0666)
-+      fchmod(fd, 0666);
-+#else
-    int fd = open(path, O_CREAT | O_CLOEXEC | O_RDWR, 0644);
-    if (fd < 0)
-       return NULL;
-+#endif
- 
-    FILE *f = fdopen(fd, "r+b");
-    if (!f)
-@@ -539,6 +612,8 @@ mesa_db_compact(struct mesa_cache_db *db, int64_t blob_size,
+@@ -539,6 +601,8 @@ mesa_db_compact(struct mesa_cache_db *db, int64_t blob_size,
     unsigned int i = 0;
  
     /* reload index to sync the last access times */
@@ -538,7 +422,7 @@ index 0daac81..dea0e20 100644
     if (!remove_entry && !mesa_db_reload(db))
        return false;
  
-@@ -675,6 +750,14 @@ cleanup:
+@@ -675,6 +739,14 @@ cleanup:
        fclose(compacted_cache);
     free(entries);
  
@@ -553,7 +437,7 @@ index 0daac81..dea0e20 100644
     /* reload compacted index */
     if (success && !mesa_db_reload(db))
        success = false;
-@@ -682,8 +765,8 @@ cleanup:
+@@ -682,8 +754,8 @@ cleanup:
     return success;
  }
  
@@ -564,7 +448,7 @@ index 0daac81..dea0e20 100644
  {
     if (!mesa_db_open_file(&db->cache, cache_path, "mesa_cache.db"))
        return false;
-@@ -691,9 +774,21 @@ mesa_cache_db_open(struct mesa_cache_db *db, const char *cache_path)
+@@ -691,9 +763,21 @@ mesa_cache_db_open(struct mesa_cache_db *db, const char *cache_path)
     if (!mesa_db_open_file(&db->index, cache_path, "mesa_cache.idx"))
        goto close_cache;
  
@@ -587,7 +471,7 @@ index 0daac81..dea0e20 100644
  
     simple_mtx_init(&db->flock_mtx, mtx_plain);
  
-@@ -712,7 +807,13 @@ destroy_mtx:
+@@ -712,7 +796,13 @@ destroy_mtx:
     simple_mtx_destroy(&db->flock_mtx);
  
     ralloc_free(db->mem_ctx);
@@ -602,7 +486,7 @@ index 0daac81..dea0e20 100644
     mesa_db_free_file(&db->index);
  close_cache:
     mesa_db_free_file(&db->cache);
-@@ -720,6 +821,18 @@ close_cache:
+@@ -720,6 +810,18 @@ close_cache:
     return false;
  }
  
@@ -621,7 +505,7 @@ index 0daac81..dea0e20 100644
  bool
  mesa_db_wipe_path(const char *cache_path)
  {
-@@ -739,12 +852,23 @@ mesa_db_wipe_path(const char *cache_path)
+@@ -739,12 +841,23 @@ mesa_db_wipe_path(const char *cache_path)
  void
  mesa_cache_db_close(struct mesa_cache_db *db)
  {
@@ -645,7 +529,7 @@ index 0daac81..dea0e20 100644
  }
  
  void
-@@ -777,10 +901,7 @@ mesa_cache_db_read_entry(struct mesa_cache_db *db,
+@@ -777,10 +890,7 @@ mesa_cache_db_read_entry(struct mesa_cache_db *db,
     if (!db->alive)
        goto fail;
  
@@ -657,7 +541,7 @@ index 0daac81..dea0e20 100644
        goto fail_fatal;
  
     hash_entry = _mesa_hash_table_u64_search(db->index_db, hash);
-@@ -803,21 +924,32 @@ mesa_cache_db_read_entry(struct mesa_cache_db *db,
+@@ -803,21 +913,32 @@ mesa_cache_db_read_entry(struct mesa_cache_db *db,
         util_hash_crc32(data, cache_entry.size) != cache_entry.crc)
        goto fail_fatal;
  
@@ -702,7 +586,7 @@ index 0daac81..dea0e20 100644
  
     mesa_db_unlock(db);
  
-@@ -864,7 +996,7 @@ mesa_cache_db_entry_write(struct mesa_cache_db *db,
+@@ -864,7 +985,7 @@ mesa_cache_db_entry_write(struct mesa_cache_db *db,
     if (!db->alive)
        goto fail;
  
@@ -711,7 +595,7 @@ index 0daac81..dea0e20 100644
        goto fail_fatal;
  
     if (!mesa_db_seek_end(db->cache.file))
-@@ -874,7 +1006,7 @@ mesa_cache_db_entry_write(struct mesa_cache_db *db,
+@@ -874,7 +995,7 @@ mesa_cache_db_entry_write(struct mesa_cache_db *db,
        if (!mesa_db_compact(db, MAX2(blob_size, mesa_cache_db_eviction_size(db)),
                             NULL))
           goto fail_fatal;
@@ -720,7 +604,7 @@ index 0daac81..dea0e20 100644
        if (!mesa_db_update_index(db))
           goto fail_fatal;
     }
-@@ -947,10 +1079,7 @@ mesa_cache_db_entry_remove(struct mesa_cache_db *db,
+@@ -947,10 +1068,7 @@ mesa_cache_db_entry_remove(struct mesa_cache_db *db,
     if (!db->alive)
        goto fail;
  
@@ -732,7 +616,7 @@ index 0daac81..dea0e20 100644
        goto fail_fatal;
  
     hash_entry = _mesa_hash_table_u64_search(db->index_db, hash);
-@@ -1033,7 +1162,7 @@ mesa_cache_db_eviction_score(struct mesa_cache_db *db)
+@@ -1033,7 +1151,7 @@ mesa_cache_db_eviction_score(struct mesa_cache_db *db)
     if (!db->alive)
        goto fail;
  
@@ -779,7 +663,7 @@ index f6097d8..94d8091 100644
  mesa_cache_db_close(struct mesa_cache_db *db)
  {
 diff --git a/src/util/mesa_cache_db_multipart.c b/src/util/mesa_cache_db_multipart.c
-index d6cc5ab..0e2c7bc 100644
+index d6cc5ab..decbb58 100644
 --- a/src/util/mesa_cache_db_multipart.c
 +++ b/src/util/mesa_cache_db_multipart.c
 @@ -4,6 +4,7 @@
@@ -881,26 +765,14 @@ index d6cc5ab..0e2c7bc 100644
     db->cache_path = cache_path;
     db->parts = calloc(db->num_parts, sizeof(*db->parts));
     if (!db->parts)
-@@ -47,20 +125,36 @@ mesa_cache_db_multipart_init_part_locked(struct mesa_cache_db_multipart *db,
-    if (asprintf(&part_path, "%s/part%u", db->cache_path, part) == -1)
-       return false;
- 
--   if (mkdir(part_path, 0755) == -1 && errno != EEXIST)
-+#if defined(__SCE__)
-+   /* Accessible to other users, see disk_cache_os.c. */
-+   struct stat st;
-+   if (mkdir(part_path, 0777) == -1 && errno != EEXIST)
+@@ -50,17 +128,24 @@ mesa_cache_db_multipart_init_part_locked(struct mesa_cache_db_multipart *db,
+    if (mkdir(part_path, 0755) == -1 && errno != EEXIST)
        goto free_path;
--
+ 
 -   db_part = calloc(1, sizeof(*db_part));
 -   if (!db_part)
-+   if (stat(part_path, &st) == 0 && (st.st_mode & 0777) != 0777)
-+      chmod(part_path, 0777);
-+#else
-+   if (mkdir(part_path, 0755) == -1 && errno != EEXIST)
-       goto free_path;
-+#endif
- 
+-      goto free_path;
+-
 -   /* DB opening may fail only in a case of a severe problem,
 -    * like IO error.
 -    */
@@ -929,7 +801,7 @@ index d6cc5ab..0e2c7bc 100644
     }
  
     if (db->max_cache_size)
-@@ -80,6 +174,28 @@ free_path:
+@@ -80,6 +165,28 @@ free_path:
  #endif
  }
  
@@ -958,7 +830,7 @@ index d6cc5ab..0e2c7bc 100644
  static bool
  mesa_cache_db_multipart_init_part(struct mesa_cache_db_multipart *db,
                                    unsigned int part)
-@@ -100,10 +216,16 @@ void
+@@ -100,10 +207,16 @@ void
  mesa_cache_db_multipart_close(struct mesa_cache_db_multipart *db)
  {
     while (db->num_parts--) {
@@ -978,7 +850,7 @@ index d6cc5ab..0e2c7bc 100644
     }
  
     free(db->parts);
-@@ -133,6 +255,9 @@ mesa_cache_db_multipart_read_entry(struct mesa_cache_db_multipart *db,
+@@ -133,6 +246,9 @@ mesa_cache_db_multipart_read_entry(struct mesa_cache_db_multipart *db,
     for (unsigned int i = 0; i < db->num_parts; i++) {
        unsigned int part = (last_read_part + i) % db->num_parts;
  

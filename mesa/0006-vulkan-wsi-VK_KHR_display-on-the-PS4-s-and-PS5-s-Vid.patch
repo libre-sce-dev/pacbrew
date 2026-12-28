@@ -10,13 +10,13 @@ Subject: [PATCH 6/8] vulkan/wsi: VK_KHR_display on the PS4's and PS5's
  src/vulkan/wsi/wsi_common.h                  |  18 +
  src/vulkan/wsi/wsi_common_headless.c         |   6 +-
  src/vulkan/wsi/wsi_common_private.h          |  16 +
- src/vulkan/wsi/wsi_common_videoout.c         | 866 +++++++++++++++++++
+ src/vulkan/wsi/wsi_common_videoout.c         | 867 +++++++++++++++++++
  src/vulkan/wsi/wsi_common_videoout.h         |  98 +++
- src/vulkan/wsi/wsi_common_videoout_ps4.c     | 225 +++++
+ src/vulkan/wsi/wsi_common_videoout_ps4.c     | 219 +++++
  src/vulkan/wsi/wsi_common_videoout_ps5.c     | 171 ++++
  src/vulkan/wsi/wsi_common_videoout_tile.c    | 268 ++++++
  src/vulkan/wsi/wsi_common_videoout_tile.comp |  81 ++
- 11 files changed, 1796 insertions(+), 2 deletions(-)
+ 11 files changed, 1791 insertions(+), 2 deletions(-)
  create mode 100644 src/vulkan/wsi/wsi_common_videoout.c
  create mode 100644 src/vulkan/wsi/wsi_common_videoout.h
  create mode 100644 src/vulkan/wsi/wsi_common_videoout_ps4.c
@@ -205,10 +205,10 @@ index 3d2cd7d..c473810 100644
     struct wsi_base_image_params base;
 diff --git a/src/vulkan/wsi/wsi_common_videoout.c b/src/vulkan/wsi/wsi_common_videoout.c
 new file mode 100644
-index 0000000..c6e56f5
+index 0000000..c8e85a1
 --- /dev/null
 +++ b/src/vulkan/wsi/wsi_common_videoout.c
-@@ -0,0 +1,866 @@
+@@ -0,0 +1,867 @@
 +/*
 + * Copyright © 2026 John Törnblom
 + *
@@ -223,6 +223,7 @@ index 0000000..c6e56f5
 +#include <string.h>
 +
 +#include "c11/threads.h"
++#include "util/cnd_monotonic.h"
 +#include "util/macros.h"
 +#include "util/os_time.h"
 +#include "vk_device.h"
@@ -248,7 +249,7 @@ index 0000000..c6e56f5
 +/* The process's framebuffers and what each holds, under lock. */
 +struct wsi_videoout_output {
 +   mtx_t lock;
-+   cnd_t changed;
++   struct u_cnd_monotonic changed;
 +   struct wsi_videoout_display display;
 +   uint8_t *buffers;
 +   /* The argument of the latest flip; each flip's is one more. */
@@ -280,7 +281,7 @@ index 0000000..c6e56f5
 +   struct wsi_videoout_display *display = &videoout_output.display;
 +
 +   mtx_init(&videoout_output.lock, mtx_plain);
-+   cnd_init(&videoout_output.changed);
++   u_cnd_monotonic_init(&videoout_output.changed);
 +   wsi_videoout_open(display);
 +   if (display->handle < 0)
 +      fprintf(stderr, "wsi/videoout: sceVideoOutOpen failed: 0x%08x\n", (unsigned)display->handle);
@@ -357,7 +358,7 @@ index 0000000..c6e56f5
 +   mtx_lock(&out->lock);
 +   for (;;) {
 +      while (out->queue_count == 0)
-+         cnd_wait(&out->changed, &out->lock);
++         u_cnd_monotonic_wait(&out->changed, &out->lock);
 +      const struct wsi_videoout_present present = out->queue[out->queue_head];
 +      mtx_unlock(&out->lock);
 +
@@ -380,7 +381,7 @@ index 0000000..c6e56f5
 +      out->queue_head = (out->queue_head + 1) % ARRAY_SIZE(out->queue);
 +      out->queue_count--;
 +      chain->in_flight--;
-+      cnd_broadcast(&out->changed);
++      u_cnd_monotonic_broadcast(&out->changed);
 +   }
 +   return 0;
 +}
@@ -856,7 +857,7 @@ index 0000000..c6e56f5
 +         const uint64_t wake = MIN2(deadline, os_time_get_nano() + UINT64_C(20000000));
 +         until.tv_sec = wake / 1000000000;
 +         until.tv_nsec = wake % 1000000000;
-+         cnd_timedwait(&out->changed, &out->lock, &until);
++         u_cnd_monotonic_timedwait(&out->changed, &out->lock, &until);
 +      }
 +   }
 +}
@@ -868,7 +869,7 @@ index 0000000..c6e56f5
 +   mtx_lock(&out->lock);
 +   for (uint32_t i = 0; i < count; i++)
 +      out->buffer[indices[i]].held = false;
-+   cnd_broadcast(&out->changed);
++   u_cnd_monotonic_broadcast(&out->changed);
 +   mtx_unlock(&out->lock);
 +   return VK_SUCCESS;
 +}
@@ -883,7 +884,7 @@ index 0000000..c6e56f5
 +   mtx_lock(&out->lock);
 +   out->buffer[image_index].held = false;
 +   if (chain->retired) {
-+      cnd_broadcast(&out->changed);
++      u_cnd_monotonic_broadcast(&out->changed);
 +      mtx_unlock(&out->lock);
 +      return VK_ERROR_OUT_OF_DATE_KHR;
 +   }
@@ -903,7 +904,7 @@ index 0000000..c6e56f5
 +   out->queue_count++;
 +   out->buffer[image_index].pending = true;
 +   chain->in_flight++;
-+   cnd_broadcast(&out->changed);
++   u_cnd_monotonic_broadcast(&out->changed);
 +   mtx_unlock(&out->lock);
 +   return VK_SUCCESS;
 +}
@@ -923,13 +924,13 @@ index 0000000..c6e56f5
 +   /* Its pending flips use its fences. */
 +   mtx_lock(&out->lock);
 +   while (chain->in_flight)
-+      cnd_wait(&out->changed, &out->lock);
++      u_cnd_monotonic_wait(&out->changed, &out->lock);
 +   for (uint32_t i = 0; i < chain->base.image_count; i++)
 +      if (chain->images[i].acquired)
 +         out->buffer[i].held = false;
 +   if (out->current == chain)
 +      out->current = NULL;
-+   cnd_broadcast(&out->changed);
++   u_cnd_monotonic_broadcast(&out->changed);
 +   mtx_unlock(&out->lock);
 +
 +   for (uint32_t i = 0; i < chain->base.image_count; i++) {
@@ -1181,10 +1182,10 @@ index 0000000..fcc79cd
 +#endif /* WSI_COMMON_VIDEOOUT_H */
 diff --git a/src/vulkan/wsi/wsi_common_videoout_ps4.c b/src/vulkan/wsi/wsi_common_videoout_ps4.c
 new file mode 100644
-index 0000000..5cb46a7
+index 0000000..5c9d9a2
 --- /dev/null
 +++ b/src/vulkan/wsi/wsi_common_videoout_ps4.c
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,219 @@
 +/*
 + * Copyright © 2026 John Törnblom
 + *
@@ -1313,10 +1314,7 @@ index 0000000..5cb46a7
 +
 +   if (display->handle >= 0) {
 +      const int32_t result = sceVideoOutGetResolutionStatus(display->handle, &status);
-+      if (result == 0)
-+         fprintf(stderr, "wsi/videoout: output %dx%d (pane %dx%d)%s\n", status.full_width, status.full_height,
-+                 status.pane_width, status.pane_height, display->linear ? ", NEO mode" : "");
-+      else
++      if (result != 0)
 +         fprintf(stderr, "wsi/videoout: sceVideoOutGetResolutionStatus failed: 0x%08x\n", (unsigned)result);
 +   }
 +
@@ -1324,8 +1322,6 @@ index 0000000..5cb46a7
 +      videoout_use_uhd(display, display->linear);
 +   else if (!forced && status.full_width >= 3840 && status.full_height >= 2160)
 +      videoout_probe_uhd(display);
-+   fprintf(stderr, "wsi/videoout: framebuffers of %ux%u%s\n", display->extent.width, display->extent.height,
-+           display->tiled_copy ? ", tiled copy" : "");
 +}
 +
 +bool
@@ -1407,7 +1403,6 @@ index 0000000..5cb46a7
 +              (unsigned)result);
 +      return;
 +   }
-+   fprintf(stderr, "wsi/videoout: output in %s\n", hdr ? "HDR10" : "SDR");
 +   configured = colorimetry;
 +}
 diff --git a/src/vulkan/wsi/wsi_common_videoout_ps5.c b/src/vulkan/wsi/wsi_common_videoout_ps5.c

@@ -9,7 +9,6 @@ Subject: [PATCH 2/8] ac, aco, nir, poly: support the PS4's and PS5's GPUs
  src/amd/addrlib/src/core/addrswizzler.h       |   3 +
  src/amd/common/ac_cmdbuf.c                    |  13 +-
  src/amd/common/ac_cmdbuf_cp.c                 |   3 +-
- src/amd/common/ac_debug.c                     |   2 +-
  src/amd/common/ac_drm_fourcc.h                |   9 +-
  src/amd/common/ac_gpu_info.c                  |  43 +-
  src/amd/common/ac_gpu_info.h                  |  46 +-
@@ -37,7 +36,7 @@ Subject: [PATCH 2/8] ac, aco, nir, poly: support the PS4's and PS5's GPUs
  src/compiler/spirv/vtn_bindgen2.c             |   3 +-
  src/poly/geometry.h                           |  15 +
  src/poly/nir/poly_nir_lower_gs.c              |  42 +-
- 33 files changed, 679 insertions(+), 116 deletions(-)
+ 32 files changed, 678 insertions(+), 115 deletions(-)
 
 diff --git a/src/amd/addrlib/meson.build b/src/amd/addrlib/meson.build
 index 4f673b4..2ec3139 100644
@@ -236,19 +235,6 @@ index 18ada0a..720d80e 100644
     uint32_t tf_ring_size = info->tess_factor_ring_size / 4;
  
     if (info->gfx_level >= GFX11) {
-diff --git a/src/amd/common/ac_debug.c b/src/amd/common/ac_debug.c
-index 835cc9c..eaf38af 100644
---- a/src/amd/common/ac_debug.c
-+++ b/src/amd/common/ac_debug.c
-@@ -210,7 +210,7 @@ ac_get_umr_waves(const struct radeon_info *info, enum amd_ip_type ring)
-    if (ring != AMD_IP_GFX)
-       return NULL;
- 
--#ifndef _WIN32
-+#if !defined(_WIN32) && defined(HAVE_OPEN_MEMSTREAM)
-    char *data;
-    size_t size;
-    FILE *f = open_memstream(&data, &size);
 diff --git a/src/amd/common/ac_drm_fourcc.h b/src/amd/common/ac_drm_fourcc.h
 index 9ef1406..7367885 100644
 --- a/src/amd/common/ac_drm_fourcc.h
