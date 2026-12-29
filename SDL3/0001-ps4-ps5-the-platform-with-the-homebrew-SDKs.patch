@@ -1023,14 +1023,14 @@ index 0000000..1d16248
 +    return true;
 +}
 diff --git a/src/video/SDL_egl.c b/src/video/SDL_egl.c
-index e26d31c..3c1080d 100644
+index e26d31c..48398a5 100644
 --- a/src/video/SDL_egl.c
 +++ b/src/video/SDL_egl.c
 @@ -95,6 +95,14 @@
  #define DEFAULT_OGL_ES_PVR "libGLES_CM.dylib"   //???
  #define DEFAULT_OGL_ES     "libGLESv1_CM.dylib" //???
  
-+#elif defined(SDL_VIDEO_DRIVER_SCE) && defined(SDL_PLATFORM_PS4)
++#elif defined(SDL_VIDEO_DRIVER_SCE)
 +// Programs do not need to ship libGL: OpenGL comes from eglGetProcAddress()
 +#define DEFAULT_OGL        "libEGL.so.1"
 +#define DEFAULT_EGL        "libEGL.so.1"
