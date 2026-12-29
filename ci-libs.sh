@@ -18,7 +18,7 @@ PKGS=(sdk libcxx openmp fast_float fmt glm
       openssl libssh libssh2 libsodium libarchive libzip
       curl enet miniupnpc libnatpmp libutp dht
       sqlite libmicrohttpd libmicrodns libnfs libsmb2
-      libsamplerate a52dec faad2 libogg libvorbis flac lame mpg123 opus
+      libsamplerate a52dec faad2 libogg libvorbis flac lame mpg123 opus opusfile
       libmad libmodplug libsndfile
       libtheora libmpeg2 libvpx libx264 libyuv
       freetype harfbuzz fontconfig libass dav1d
