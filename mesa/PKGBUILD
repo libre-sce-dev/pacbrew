@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-mesa
 pkgver=26.2.0
-pkgrel=25
+pkgrel=29
 pkgdesc='Open-source Vulkan, OpenGL and OpenGL ES drivers (RADV, zink)'
 url='https://www.mesa3d.org/'
 arch=('ps4' 'ps5')
@@ -21,11 +21,11 @@ source=("https://mesa.freedesktop.org/archive/mesa-${pkgver}.tar.xz"
 	'0007-zink-support-VK_KHR_display-surfaces.patch'
 	'0008-egl-glapi-add-the-videoout-platform-and-a-libGL-with.patch')
 sha256sums=('efd4bb08cdb7c365a812cd4e6c9202ab55b2f22cdcd13c7d6c4f9647b799a4ef'
-	    'bb76494e976b0c7d6186c8b2f2a80cbc4d0f73048437ad0a67f25e75f19864cf'
+	    '896eb7b04475c68ac7fa1ed36b3984dbbc18a21995af4471f81c01f96ca97538'
 	    'dd6122ee425ae3e7e99c1be8ecef0f7d5952bba67032dd9c428b9db9990fb29d'
-	    'ccabb5f83779271c445fabd48ef84673677f64ab6cc9bf293fcb0f38c8f4f16d'
-	    '1b937f2ace81e186996035fcd08d7523ccf2f5026ecbe8107880cdaacad17e0d'
-	    '75a6cde6e07bf5b6a006c4b6a2ec6650849168d849307618972c646d554e3159'
+	    '25ec4a8c49dea5edbf5b5f81303b7c88f3299cdb5cbd54458231c3fcc1c7bc2d'
+	    'a3177947ff1004e119b5f0702688786b7fb4573eaae94918ea9ccafece6291f0'
+	    '2f88ef7bdf7ae0d195b5fdb708fe63b77584bab45db9a350049f6402f10b078a'
 	    '4a64d14fc824e8a2a6578a9e2419ab7eb5f5ab0295697f3d4dfe608d70637680'
 	    '89d94b9edbf2b9e148df5b4be4557833e59c41cc5cdd2b4cca14c0ff4598af94'
 	    '9665299cef1a1ff3d62d1fd730f15f895ea8e7f3f2dac219e7b3213c1e00a052')

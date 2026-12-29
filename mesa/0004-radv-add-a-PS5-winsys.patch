@@ -4,14 +4,14 @@ Date: Thu, 17 Dec 2026 20:40:11 +0100
 Subject: [PATCH 4/8] radv: add a PS5 winsys
 
 ---
- src/amd/vulkan/winsys/ps5/radv_ps5_bo.c       | 264 +++++++
- src/amd/vulkan/winsys/ps5/radv_ps5_cs.c       | 604 +++++++++++++++
- src/amd/vulkan/winsys/ps5/radv_ps5_platform.c | 688 ++++++++++++++++++
+ src/amd/vulkan/winsys/ps5/radv_ps5_bo.c       | 271 +++++++
+ src/amd/vulkan/winsys/ps5/radv_ps5_cs.c       | 603 +++++++++++++++
+ src/amd/vulkan/winsys/ps5/radv_ps5_platform.c | 685 ++++++++++++++++++
  src/amd/vulkan/winsys/ps5/radv_ps5_platform.h |  86 +++
- src/amd/vulkan/winsys/ps5/radv_ps5_sync.c     | 206 ++++++
- src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c   | 452 ++++++++++++
- src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h   | 163 +++++
- 7 files changed, 2463 insertions(+)
+ src/amd/vulkan/winsys/ps5/radv_ps5_sync.c     | 200 +++++
+ src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c   | 505 +++++++++++++
+ src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h   | 167 +++++
+ 7 files changed, 2517 insertions(+)
  create mode 100644 src/amd/vulkan/winsys/ps5/radv_ps5_bo.c
  create mode 100644 src/amd/vulkan/winsys/ps5/radv_ps5_cs.c
  create mode 100644 src/amd/vulkan/winsys/ps5/radv_ps5_platform.c
@@ -22,10 +22,10 @@ Subject: [PATCH 4/8] radv: add a PS5 winsys
 
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_bo.c b/src/amd/vulkan/winsys/ps5/radv_ps5_bo.c
 new file mode 100644
-index 0000000..7ec2eac
+index 0000000..e74849a
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_bo.c
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,271 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -47,6 +47,14 @@ index 0000000..7ec2eac
 +/* Memory reports name a buffer by an id that is never 0 and never reused. */
 +static uint64_t radv_ps5_next_obj_id;
 +
++static bool
++radv_ps5_buffer_alloc(uint64_t size, unsigned alignment, bool window32, bool replayable, uint64_t replay_address,
++                      struct radv_ps5_memory *memory)
++{
++   return replayable ? radv_ps5_memory_alloc_replayable(size, alignment, window32, replay_address, memory)
++                     : radv_ps5_memory_alloc(size, alignment, window32, memory);
++}
++
 +static VkResult
 +radv_ps5_buffer_create(struct radeon_winsys *rws, uint64_t size, unsigned alignment, enum radeon_bo_domain domain,
 +                       enum radeon_bo_flag flags, unsigned priority, uint64_t replay_address,
@@ -66,8 +74,6 @@ index 0000000..7ec2eac
 +         free(bo);
 +         return replay_address ? VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS : VK_ERROR_OUT_OF_DEVICE_MEMORY;
 +      }
-+      bo->ws = ws;
-+      bo->flags = flags;
 +      bo->sparse = true;
 +      bo->base.va = (uint64_t)(uintptr_t)bo->memory.cpu;
 +      bo->base.size = size;
@@ -85,13 +91,15 @@ index 0000000..7ec2eac
 +   struct radv_ps5_bo *const bo = calloc(1, sizeof(*bo));
 +   if (!bo)
 +      return VK_ERROR_OUT_OF_HOST_MEMORY;
-+   if (replayable ? !radv_ps5_memory_alloc_replayable(size, alignment, window32, replay_address, &bo->memory)
-+                  : !radv_ps5_memory_alloc(size, alignment, window32, &bo->memory)) {
++   /* Free what the GPU is done with first, and wait for the rest if there is still no room. */
++   radv_ps5_queue_release_retired(ws->queue, false);
++   bool allocated = radv_ps5_buffer_alloc(size, alignment, window32, replayable, replay_address, &bo->memory);
++   if (!allocated && radv_ps5_queue_release_retired(ws->queue, true))
++      allocated = radv_ps5_buffer_alloc(size, alignment, window32, replayable, replay_address, &bo->memory);
++   if (!allocated) {
 +      free(bo);
 +      return replay_address ? VK_ERROR_INVALID_OPAQUE_CAPTURE_ADDRESS : VK_ERROR_OUT_OF_DEVICE_MEMORY;
 +   }
-+   bo->ws = ws;
-+   bo->flags = flags;
 +   bo->base.va = (uint64_t)(uintptr_t)bo->memory.cpu;
 +   bo->base.size = size;
 +   bo->base.is_local = true;
@@ -139,7 +147,8 @@ index 0000000..7ec2eac
 +      p_atomic_add(&ws->allocated_gtt, -(int64_t)bo->memory.bytes);
 +   if (bo->placed)
 +      radv_ps5_memory_unmap_at(bo->placed, bo->memory.bytes, false);
-+   radv_ps5_memory_free(&bo->memory);
++   /* RADV destroys buffers the GPU may still use, such as its old scratch buffer. */
++   radv_ps5_queue_release(ws->queue, &bo->memory);
 +   free(bo);
 +}
 +
@@ -174,7 +183,6 @@ index 0000000..7ec2eac
 +radv_ps5_buffer_from_ptr(struct radeon_winsys *rws, void *pointer, uint64_t size, unsigned priority,
 +                         struct radeon_winsys_bo **out_bo)
 +{
-+   struct radv_ps5_winsys *const ws = radv_ps5_winsys(rws);
 +   *out_bo = NULL;
 +
 +   /* Host memory the application owns, at the address the CPU uses, once it has GPU access. */
@@ -186,7 +194,6 @@ index 0000000..7ec2eac
 +   struct radv_ps5_bo *const bo = calloc(1, sizeof(*bo));
 +   if (!bo)
 +      return VK_ERROR_OUT_OF_HOST_MEMORY;
-+   bo->ws = ws;
 +   bo->imported = true;
 +   bo->memory = (struct radv_ps5_memory){.cpu = pointer, .bytes = size, .physical = -1};
 +   bo->base.va = va;
@@ -292,10 +299,10 @@ index 0000000..7ec2eac
 +}
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_cs.c b/src/amd/vulkan/winsys/ps5/radv_ps5_cs.c
 new file mode 100644
-index 0000000..e7849a6
+index 0000000..204b56f
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_cs.c
-@@ -0,0 +1,604 @@
+@@ -0,0 +1,603 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -344,7 +351,6 @@ index 0000000..e7849a6
 +      return NULL;
 +   cs->ws = radv_ps5_winsys(rws);
 +   cs->ip_type = ip_type;
-+   cs->is_secondary = is_secondary;
 +   cs->status = VK_SUCCESS;
 +   util_dynarray_init(&cs->chunks, NULL);
 +   if (!radv_ps5_cs_alloc(cs, RADV_PS5_CS_INITIAL_DW)) {
@@ -873,8 +879,8 @@ index 0000000..e7849a6
 +      fprintf(stderr, "radv/ps5: sceAgcDriverSubmitDcb failed: 0x%08x\n", (unsigned)submitted);
 +      return VK_ERROR_DEVICE_LOST;
 +   }
-+   ctx->queue_used[submit->ip_type][submit->queue_index] = true;
 +   radv_ps5_sync_signal_seq(signal_count, signals, seq);
++   radv_ps5_queue_release_retired(queue, false);
 +   return VK_SUCCESS;
 +}
 +
@@ -902,10 +908,10 @@ index 0000000..e7849a6
 +}
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_platform.c b/src/amd/vulkan/winsys/ps5/radv_ps5_platform.c
 new file mode 100644
-index 0000000..7edb6ed
+index 0000000..3c3fe27
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_platform.c
-@@ -0,0 +1,688 @@
+@@ -0,0 +1,685 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -1077,13 +1083,10 @@ index 0000000..7edb6ed
 +#define radv_ps5_memory_fail(...)                                                                  \
 +   snprintf(radv_ps5_memory_error_text, sizeof(radv_ps5_memory_error_text), __VA_ARGS__)
 +
-+/* GPU-visible direct memory: type 12, mapped for CPU and GPU read and write. */
-+#define RADV_PS5_DIRECT_TYPE 12
++/* GPU-visible direct memory, mapped for CPU and GPU read and write. */
 +#define RADV_PS5_PROTECTION                                                                        \
 +   (SCE_KERNEL_PROT_CPU_READ | SCE_KERNEL_PROT_CPU_WRITE | SCE_KERNEL_PROT_GPU_READ |              \
 +    SCE_KERNEL_PROT_GPU_WRITE)
-+
-+static int32_t radv_ps5_agc_result = -1;
 +
 +/* The top of the window, kept for replayable window buffers. */
 +#define RADV_PS5_WINDOW_REPLAY_BYTES (UINT64_C(256) << 20)
@@ -1120,11 +1123,11 @@ index 0000000..7edb6ed
 +   /* A lookup opens every part, which is slow here: 4 to 6 ms with the default of 50. */
 +   setenv("MESA_DISK_CACHE_DATABASE_NUM_PARTS", "1", 0);
 +
-+   radv_ps5_agc_result = sceAgcInit(SCE_AGC_INIT_VERSION);
-+   if (radv_ps5_agc_result != 0)
++   const int32_t result = sceAgcInit(SCE_AGC_INIT_VERSION);
++   if (result != 0)
 +      fprintf(stderr, "radv/ps5: sceAgcInit(%u) failed: 0x%08x\n", SCE_AGC_INIT_VERSION,
-+              (unsigned)radv_ps5_agc_result);
-+   radv_ps5_ready = radv_ps5_agc_result == 0 &&
++              (unsigned)result);
++   radv_ps5_ready = result == 0 &&
 +                    radv_ps5_granules_init(&radv_ps5_region, RADV_PS5_REGION_BASE, RADV_PS5_REGION_BYTES,
 +                                           RADV_PS5_LARGE_BYTES);
 +   if (radv_ps5_ready)
@@ -1161,7 +1164,7 @@ index 0000000..7edb6ed
 +
 +   int64_t physical = -1;
 +   const int32_t allocated = sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), bytes, alignment,
-+                                                           RADV_PS5_DIRECT_TYPE, &physical);
++                                                           SCE_KERNEL_DIRECT_TYPE_CPU, &physical);
 +   if (allocated != 0) {
 +      radv_ps5_memory_fail("sceKernelAllocateDirectMemory(%" PRIu64 " bytes) failed: 0x%08x (pool %" PRId64
 +                           " bytes)",
@@ -1253,7 +1256,7 @@ index 0000000..7edb6ed
 +   uint8_t *const at = (uint8_t *)(uintptr_t)(RADV_PS5_WINDOW_REPLAY_BASE + (uint64_t)granule * RADV_PS5_LARGE_BYTES);
 +   int64_t physical = -1;
 +   if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), span, RADV_PS5_LARGE_BYTES,
-+                                     RADV_PS5_DIRECT_TYPE, &physical) != 0) {
++                                     SCE_KERNEL_DIRECT_TYPE_CPU, &physical) != 0) {
 +      radv_ps5_granules_give(&radv_ps5_window_replay, granule, granules);
 +      return false;
 +   }
@@ -1300,7 +1303,7 @@ index 0000000..7edb6ed
 +   }
 +
 +   int64_t physical = -1;
-+   if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), bytes, alignment, RADV_PS5_DIRECT_TYPE,
++   if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), bytes, alignment, SCE_KERNEL_DIRECT_TYPE_CPU,
 +                                     &physical) != 0) {
 +      radv_ps5_granules_give(&radv_ps5_region, granule, granules);
 +      return false;
@@ -1340,7 +1343,7 @@ index 0000000..7edb6ed
 +   if (radv_ps5_zero_physical < 0) {
 +      int64_t physical = -1;
 +      if (sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), RADV_PS5_LARGE_BYTES,
-+                                        RADV_PS5_LARGE_BYTES, RADV_PS5_DIRECT_TYPE, &physical) == 0) {
++                                        RADV_PS5_LARGE_BYTES, SCE_KERNEL_DIRECT_TYPE_CPU, &physical) == 0) {
 +         void *cpu = NULL;
 +         if (sceKernelMapDirectMemory(&cpu, RADV_PS5_LARGE_BYTES, RADV_PS5_PROTECTION, 0, physical,
 +                                      RADV_PS5_LARGE_BYTES) == 0) {
@@ -1596,7 +1599,7 @@ index 0000000..7edb6ed
 +}
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_platform.h b/src/amd/vulkan/winsys/ps5/radv_ps5_platform.h
 new file mode 100644
-index 0000000..c0257de
+index 0000000..eb38dcc
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_platform.h
 @@ -0,0 +1,86 @@
@@ -1629,7 +1632,7 @@ index 0000000..c0257de
 +   /* The CPU mapping, which is also the GPU address. */
 +   uint8_t *cpu;
 +   uint64_t bytes;
-+   /* The direct-memory allocation behind it; -1 on the host. */
++   /* The direct-memory allocation behind it, or -1. */
 +   int64_t physical;
 +   /* The granules the mapping took, if any. */
 +   uint32_t granule;
@@ -1640,7 +1643,7 @@ index 0000000..c0257de
 +/* Initialises AGC once per process (sceAgcInit). */
 +bool radv_ps5_platform_init(void);
 +
-+/* Why this thread's last radv_ps5_memory_alloc failed, or "" (console only). */
++/* Why this thread's last radv_ps5_memory_alloc failed, or "". */
 +const char *radv_ps5_memory_error(void);
 +
 +/* Whether a window buffer can be placed at its captured address again. */
@@ -1688,10 +1691,10 @@ index 0000000..c0257de
 +#endif /* RADV_PS5_PLATFORM_H */
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_sync.c b/src/amd/vulkan/winsys/ps5/radv_ps5_sync.c
 new file mode 100644
-index 0000000..3e26c94
+index 0000000..cb84cb7
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_sync.c
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,200 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -1716,12 +1719,6 @@ index 0000000..3e26c94
 +   return container_of(sync, struct radv_ps5_sync, base);
 +}
 +
-+static struct radv_ps5_queue *
-+radv_ps5_sync_queue(void)
-+{
-+   return radv_ps5_queue_get();
-+}
-+
 +static VkResult
 +radv_ps5_sync_init(struct vk_device *device, struct vk_sync *vk_sync, uint64_t initial_value)
 +{
@@ -1739,7 +1736,7 @@ index 0000000..3e26c94
 +static void
 +radv_ps5_sync_set(struct radv_ps5_sync *sync, bool pending, uint64_t seq)
 +{
-+   struct radv_ps5_queue *const queue = radv_ps5_sync_queue();
++   struct radv_ps5_queue *const queue = radv_ps5_queue_get();
 +   mtx_lock(&queue->sync_lock);
 +   sync->pending = pending;
 +   sync->seq = seq;
@@ -1765,7 +1762,7 @@ index 0000000..3e26c94
 +static VkResult
 +radv_ps5_sync_move(struct vk_device *device, struct vk_sync *dst, struct vk_sync *src)
 +{
-+   struct radv_ps5_queue *const queue = radv_ps5_sync_queue();
++   struct radv_ps5_queue *const queue = radv_ps5_queue_get();
 +   mtx_lock(&queue->sync_lock);
 +   struct radv_ps5_sync *const d = radv_ps5_sync(dst), *const s = radv_ps5_sync(src);
 +   d->pending = s->pending;
@@ -1793,7 +1790,7 @@ index 0000000..3e26c94
 +radv_ps5_sync_wait_many(struct vk_device *device, uint32_t wait_count, const struct vk_sync_wait *waits,
 +                        enum vk_sync_wait_flags flags, uint64_t abs_timeout_ns)
 +{
-+   struct radv_ps5_queue *const queue = radv_ps5_sync_queue();
++   struct radv_ps5_queue *const queue = radv_ps5_queue_get();
 +   const bool any = flags & VK_SYNC_WAIT_ANY;
 +
 +   mtx_lock(&queue->sync_lock);
@@ -1863,7 +1860,7 @@ index 0000000..3e26c94
 +   const VkResult result = radv_ps5_sync_wait_many(NULL, wait_count, waits, VK_SYNC_WAIT_PENDING, OS_TIMEOUT_INFINITE);
 +   if (result != VK_SUCCESS)
 +      return result;
-+   struct radv_ps5_queue *const queue = radv_ps5_sync_queue();
++   struct radv_ps5_queue *const queue = radv_ps5_queue_get();
 +   mtx_lock(&queue->sync_lock);
 +   for (uint32_t i = 0; i < wait_count; i++)
 +      *seq = MAX2(*seq, radv_ps5_sync(waits[i].sync)->seq);
@@ -1876,7 +1873,7 @@ index 0000000..3e26c94
 +{
 +   if (signal_count == 0)
 +      return;
-+   struct radv_ps5_queue *const queue = radv_ps5_sync_queue();
++   struct radv_ps5_queue *const queue = radv_ps5_queue_get();
 +   mtx_lock(&queue->sync_lock);
 +   for (uint32_t i = 0; i < signal_count; i++) {
 +      struct radv_ps5_sync *const sync = radv_ps5_sync(signals[i].sync);
@@ -1900,10 +1897,10 @@ index 0000000..3e26c94
 +}
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c
 new file mode 100644
-index 0000000..8c0a4de
+index 0000000..0a7c526
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c
-@@ -0,0 +1,452 @@
+@@ -0,0 +1,505 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -1954,6 +1951,8 @@ index 0000000..8c0a4de
 +   simple_mtx_init(&queue->submit_lock, mtx_plain);
 +   mtx_init(&queue->sync_lock, mtx_plain);
 +   u_cnd_monotonic_init(&queue->sync_cond);
++   simple_mtx_init(&queue->release_lock, mtx_plain);
++   util_dynarray_init(&queue->releases, NULL);
 +   radv_ps5_queue_instance = queue;
 +}
 +
@@ -1971,8 +1970,9 @@ index 0000000..8c0a4de
 +   /* The marker holds the low 32 bits of the newest sequence the GPU has run. */
 +   radv_ps5_cpu_flush((const void *)queue->marker, sizeof(*queue->marker));
 +   const uint32_t marker = *queue->marker;
-+   /* The newest sequence with these low bits that is not past the submitted one. */
-+   const uint64_t completed = submitted - (uint32_t)((uint32_t)submitted - marker);
++   /* The sequence number with these low bits nearest to the submitted one. It may be past it, if
++    * another thread submitted since that was read. */
++   const uint64_t completed = submitted + (int32_t)(marker - (uint32_t)submitted);
 +   uint64_t known = p_atomic_read(&queue->completed_seq);
 +   while (completed > known) {
 +      const uint64_t seen = p_atomic_cmpxchg(&queue->completed_seq, known, completed);
@@ -2022,6 +2022,61 @@ index 0000000..8c0a4de
 +   }
 +}
 +
++void
++radv_ps5_queue_release(struct radv_ps5_queue *queue, struct radv_ps5_memory *memory)
++{
++   simple_mtx_lock(&queue->release_lock);
++
++   const uint64_t seq = p_atomic_read(&queue->submitted_seq);
++   if (radv_ps5_queue_poll(queue) >= seq && !util_dynarray_num_elements(&queue->releases, struct radv_ps5_release)) {
++      simple_mtx_unlock(&queue->release_lock);
++      radv_ps5_memory_free(memory);
++      return;
++   }
++
++   struct radv_ps5_release *release = util_dynarray_grow(&queue->releases, struct radv_ps5_release, 1);
++   if (!release) {
++      simple_mtx_unlock(&queue->release_lock);
++      radv_ps5_queue_wait_seq(queue, seq, OS_TIMEOUT_INFINITE);
++      radv_ps5_memory_free(memory);
++      return;
++   }
++   *release = (struct radv_ps5_release){.seq = seq, .memory = *memory};
++   simple_mtx_unlock(&queue->release_lock);
++
++   radv_ps5_queue_release_retired(queue, false);
++}
++
++bool
++radv_ps5_queue_release_retired(struct radv_ps5_queue *queue, bool wait)
++{
++   simple_mtx_lock(&queue->release_lock);
++
++   struct radv_ps5_release *releases = queue->releases.data;
++   const unsigned count = util_dynarray_num_elements(&queue->releases, struct radv_ps5_release);
++   if (!count) {
++      simple_mtx_unlock(&queue->release_lock);
++      return false;
++   }
++
++   if (wait)
++      radv_ps5_queue_wait_seq(queue, releases[count - 1].seq, OS_TIMEOUT_INFINITE);
++
++   const uint64_t completed = radv_ps5_queue_poll(queue);
++   unsigned freed = 0;
++   while (freed < count && releases[freed].seq <= completed) {
++      radv_ps5_memory_free(&releases[freed].memory);
++      freed++;
++   }
++   if (freed) {
++      memmove(releases, releases + freed, (size_t)(count - freed) * sizeof(*releases));
++      queue->releases.size -= freed * sizeof(*releases);
++   }
++
++   simple_mtx_unlock(&queue->release_lock);
++   return freed != 0;
++}
++
 +/* ----------------------------------------------------------- the GPU itself */
 +
 +/* The console's GPU in the form the amdgpu kernel reports one, completed by ac_gpu_info. */
@@ -2048,7 +2103,6 @@ index 0000000..8c0a4de
 +      .chip_rev = 0,
 +      .external_rev = external_rev,
 +      .family = FAMILY_NV,
-+      /* Provisional until S3. */
 +      .num_shader_engines = 2,
 +      .num_shader_arrays_per_engine = 2,
 +      .cu_active_number = 36,
@@ -2144,7 +2198,6 @@ index 0000000..8c0a4de
 +   /* What the platform, not the chip, rules out. */
 +   /* scratch_* instructions fault after setting FLAT_SCRATCH with s_setreg. */
 +   info->compiler_info.has_flat_scratch = false;
-+   /* The BVH instruction works. */
 +
 +   /* A legacy GS hangs the GPU; why is not known. */
 +   info->has_legacy_gs = false;
@@ -2260,7 +2313,6 @@ index 0000000..8c0a4de
 +   if (!ctx)
 +      return VK_ERROR_OUT_OF_HOST_MEMORY;
 +   ctx->ws = radv_ps5_winsys(rws);
-+   ctx->priority = priority;
 +   *rctx = (struct radeon_winsys_ctx *)ctx;
 +   return VK_SUCCESS;
 +}
@@ -2332,8 +2384,6 @@ index 0000000..8c0a4de
 +   if (!ws)
 +      return VK_ERROR_OUT_OF_HOST_MEMORY;
 +   memcpy(&ws->info, info, sizeof(ws->info));
-+   ws->debug_flags = debug_flags;
-+   ws->perftest_flags = perftest_flags;
 +   ws->queue = queue;
 +
 +   ws->base.destroy = radv_ps5_winsys_destroy;
@@ -2358,10 +2408,10 @@ index 0000000..8c0a4de
 +}
 diff --git a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h
 new file mode 100644
-index 0000000..e6aaba2
+index 0000000..243dacf
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,167 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -2392,6 +2442,12 @@ index 0000000..e6aaba2
 +   struct radv_ps5_memory dedicated;
 +};
 +
++/* Memory freed once the GPU has run submission seq. */
++struct radv_ps5_release {
++   uint64_t seq;
++   struct radv_ps5_memory memory;
++};
++
 +/* The GPU queue, shared by every winsys in the process. */
 +struct radv_ps5_queue {
 +   /* Held while a submission claims ring space, writes its words and submits. */
@@ -2417,6 +2473,10 @@ index 0000000..e6aaba2
 +   /* Waiters for a sync object to be submitted for signalling. */
 +   mtx_t sync_lock;
 +   struct u_cnd_monotonic sync_cond;
++
++   /* Memory of destroyed buffers the GPU may still use, oldest first. */
++   simple_mtx_t release_lock;
++   struct util_dynarray releases;
 +};
 +
 +/* The process's queue, created by the first winsys; NULL if it cannot be. */
@@ -2428,8 +2488,6 @@ index 0000000..e6aaba2
 +struct radv_ps5_winsys {
 +   struct radeon_winsys base;
 +   struct radeon_info info;
-+   uint64_t debug_flags;
-+   uint64_t perftest_flags;
 +   struct radv_ps5_queue *queue;
 +
 +   uint64_t allocated_vram;
@@ -2444,9 +2502,7 @@ index 0000000..e6aaba2
 +
 +struct radv_ps5_bo {
 +   struct radeon_winsys_bo base;
-+   struct radv_ps5_winsys *ws;
 +   struct radv_ps5_memory memory;
-+   enum radeon_bo_flag flags;
 +   struct radeon_bo_metadata metadata;
 +   /* A second CPU mapping the application placed (VK_EXT_map_memory_placed), or NULL. */
 +   void *placed;
@@ -2475,7 +2531,6 @@ index 0000000..e6aaba2
 +   struct ac_cmdbuf base;
 +   struct radv_ps5_winsys *ws;
 +   enum amd_ip_type ip_type;
-+   bool is_secondary;
 +   VkResult status;
 +   /* Finished chunks, oldest first; the current one is base.buf. */
 +   struct util_dynarray chunks;
@@ -2491,14 +2546,8 @@ index 0000000..e6aaba2
 +   return (struct radv_ps5_cs *)base;
 +}
 +
-+/* RADV's queues per IP type, as the amdgpu winsys counts them. */
-+enum { MAX_RINGS_PER_TYPE = 8 };
-+
 +struct radv_ps5_ctx {
 +   struct radv_ps5_winsys *ws;
-+   enum radeon_ctx_priority priority;
-+   /* Whether a submission on this context carried its initial preamble. */
-+   bool queue_used[AMD_NUM_IP_TYPES][MAX_RINGS_PER_TYPE];
 +   /* The tessellation factor ring this context's submissions use, if any. */
 +   uint64_t tess_factor_ring_va;
 +   uint32_t tess_factor_ring_size;
@@ -2508,6 +2557,11 @@ index 0000000..e6aaba2
 +uint64_t radv_ps5_queue_poll(struct radv_ps5_queue *queue);
 +/* Waits until the GPU has run seq, or until abs_timeout_ns (os_time_get_nano's clock) */
 +bool radv_ps5_queue_wait_seq(struct radv_ps5_queue *queue, uint64_t seq, uint64_t abs_timeout_ns);
++
++/* Frees memory once the GPU has run the submissions made so far. */
++void radv_ps5_queue_release(struct radv_ps5_queue *queue, struct radv_ps5_memory *memory);
++/* Frees the released memory the GPU is done with, after waiting for all of it if wait is set. */
++bool radv_ps5_queue_release_retired(struct radv_ps5_queue *queue, bool wait);
 +
 +/* The sync object type. */
 +extern const struct vk_sync_type radv_ps5_sync_type;

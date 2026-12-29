@@ -16,19 +16,19 @@ Subject: [PATCH 5/8] radv: run on the PS4 and the PS5
  src/amd/vulkan/nir/radv_nir_lower_vs_inputs.c |    3 +-
  src/amd/vulkan/nir/radv_nir_rt_common.c       |    5 +-
  src/amd/vulkan/radv_buffer.c                  |    2 +-
- src/amd/vulkan/radv_cmd_buffer.c              | 1640 +++++++++++++++--
+ src/amd/vulkan/radv_cmd_buffer.c              | 1642 +++++++++++++++--
  src/amd/vulkan/radv_cmd_buffer.h              |   18 +
  src/amd/vulkan/radv_constants.h               |    8 +
  src/amd/vulkan/radv_device.c                  |   58 +-
  src/amd/vulkan/radv_device.h                  |    6 +
  src/amd/vulkan/radv_formats.c                 |   13 +-
- src/amd/vulkan/radv_gs_compute.c              |  746 ++++++++
+ src/amd/vulkan/radv_gs_compute.c              |  745 ++++++++
  src/amd/vulkan/radv_gs_compute.h              |  206 +++
  src/amd/vulkan/radv_gs_compute_abi.h          |  105 ++
  src/amd/vulkan/radv_image.c                   |   13 +-
  src/amd/vulkan/radv_instance.c                |   24 +-
- src/amd/vulkan/radv_physical_device.c         |  198 +-
- src/amd/vulkan/radv_physical_device.h         |   33 +-
+ src/amd/vulkan/radv_physical_device.c         |  183 +-
+ src/amd/vulkan/radv_physical_device.h         |   30 +-
  src/amd/vulkan/radv_pipeline.c                |   22 +-
  src/amd/vulkan/radv_pipeline.h                |    4 +
  src/amd/vulkan/radv_pipeline_graphics.c       |  167 +-
@@ -51,7 +51,7 @@ Subject: [PATCH 5/8] radv: run on the PS4 and the PS5
  src/vulkan/meson.build                        |    5 +-
  src/vulkan/util/meson.build                   |    2 +
  src/vulkan/util/vk_exports_gen.py             |  126 ++
- 47 files changed, 4911 insertions(+), 293 deletions(-)
+ 47 files changed, 4897 insertions(+), 290 deletions(-)
  create mode 100644 src/amd/vulkan/cl/radv_gs_compute.cl
  create mode 100644 src/amd/vulkan/meta/radv_meta_mesh_draw.c
  create mode 100644 src/amd/vulkan/radv_gs_compute.c
@@ -1199,7 +1199,7 @@ index 645654f..908522a 100644
            (buffer->vk.usage & (VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT |
                                 VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT))) {
 diff --git a/src/amd/vulkan/radv_cmd_buffer.c b/src/amd/vulkan/radv_cmd_buffer.c
-index 0fea709..aedfe8d 100644
+index 0fea709..1972b6a 100644
 --- a/src/amd/vulkan/radv_cmd_buffer.c
 +++ b/src/amd/vulkan/radv_cmd_buffer.c
 @@ -9,6 +9,8 @@
@@ -1614,12 +1614,11 @@ index 0fea709..aedfe8d 100644
     if (!uses_drawid && !uses_grid_size)
        return;
  
-@@ -11742,7 +11887,16 @@ radv_cs_emit_mesh_dispatch_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t x
+@@ -11742,6 +11887,15 @@ radv_cs_emit_mesh_dispatch_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t x
     radv_gfx12_emit_wa(device, &cmd_buffer->state, cs);
  }
  
--ALWAYS_INLINE static void
-+ALWAYS_INLINE /* Each draw packet starts the publish ring from zero, which the one before must have left it at. */
++/* Each draw packet starts the publish ring from zero, which the one before must have left it at. */
 +static void
 +radv_emit_ms_publish_separation(struct radv_cmd_buffer *cmd_buffer)
 +{
@@ -1628,10 +1627,9 @@ index 0fea709..aedfe8d 100644
 +   radeon_end();
 +}
 +
-+static void
+ ALWAYS_INLINE static void
  radv_emit_direct_mesh_draw_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t x, uint32_t y, uint32_t z)
  {
-    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
 @@ -11762,11 +11916,16 @@ radv_emit_direct_mesh_draw_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t x
           }
        }
@@ -1887,7 +1885,7 @@ index 0fea709..aedfe8d 100644
        radv_gang_cache_flush(cmd_buffer);
  
        if (radv_flush_gang_leader_semaphore(cmd_buffer)) {
-@@ -13905,51 +14200,882 @@ radv_after_draw(struct radv_cmd_buffer *cmd_buffer)
+@@ -13905,53 +14200,884 @@ radv_after_draw(struct radv_cmd_buffer *cmd_buffer)
     radv_cmd_buffer_after_draw(cmd_buffer, RADV_CMD_FLAG_PS_PARTIAL_FLUSH);
  }
  
@@ -1999,6 +1997,8 @@ index 0fea709..aedfe8d 100644
  }
  
 -VKAPI_ATTR void VKAPI_CALL
+-radv_CmdDrawIndexed(VkCommandBuffer commandBuffer, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
+-                    int32_t vertexOffset, uint32_t firstInstance)
 +/* A graphics stage's descriptors and push constants, for the stage run as a compute dispatch. */
 +static void
 +radv_emit_graphics_stage_for_compute(struct radv_cmd_buffer *cmd_buffer, const struct radv_shader *shader)
@@ -2801,9 +2801,11 @@ index 0fea709..aedfe8d 100644
 +}
 +
 +VKAPI_ATTR void VKAPI_CALL
- radv_CmdDrawIndexed(VkCommandBuffer commandBuffer, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
-                     int32_t vertexOffset, uint32_t firstInstance)
++radv_CmdDrawIndexed(VkCommandBuffer commandBuffer, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
++                    int32_t vertexOffset, uint32_t firstInstance)
  {
+    VK_FROM_HANDLE(radv_cmd_buffer, cmd_buffer, commandBuffer);
+    struct radv_draw_info info;
 @@ -13963,6 +15089,9 @@ radv_CmdDrawIndexed(VkCommandBuffer commandBuffer, uint32_t indexCount, uint32_t
     info.strmout_va = 0;
     info.indirect_va = 0;
@@ -3496,10 +3498,10 @@ index 3b49974..9e8f1dd 100644
        break;
 diff --git a/src/amd/vulkan/radv_gs_compute.c b/src/amd/vulkan/radv_gs_compute.c
 new file mode 100644
-index 0000000..d9a7c28
+index 0000000..1e61bdc
 --- /dev/null
 +++ b/src/amd/vulkan/radv_gs_compute.c
-@@ -0,0 +1,746 @@
+@@ -0,0 +1,745 @@
 +/*
 + * SPDX-License-Identifier: MIT
 + */
@@ -3524,7 +3526,6 @@ index 0000000..d9a7c28
 +#include "nir/radv_meta_nir.h"
 +#include "poly/cl/libpoly.h"
 +#include "poly/geometry.h"
-+#include "radv_device.h"
 +#include "vk_shader_module.h"
 +
 +bool
@@ -4680,7 +4681,7 @@ index e6407ac..313d647 100644
  
  VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL
 diff --git a/src/amd/vulkan/radv_physical_device.c b/src/amd/vulkan/radv_physical_device.c
-index e23d375..f7cce3c 100644
+index e23d375..cb6e067 100644
 --- a/src/amd/vulkan/radv_physical_device.c
 +++ b/src/amd/vulkan/radv_physical_device.c
 @@ -34,20 +34,24 @@
@@ -4705,7 +4706,7 @@ index e23d375..f7cce3c 100644
  #endif
  
 -#ifdef _WIN32
-+/* The PS5 winsys reads the GPU clock through its queue (RADEON_TIMESTAMP). */
++/* The consoles' winsyses read the GPU clock through their queue (RADEON_TIMESTAMP). */
 +#if defined(_WIN32) || (defined(AMD_NO_DRM) && !defined(RADV_SCE))
  #define RADV_SUPPORT_CALIBRATED_TIMESTAMPS 0
  #else
@@ -4765,21 +4766,7 @@ index e23d375..f7cce3c 100644
  }
  
  static bool
-@@ -260,6 +267,13 @@ radv_enable_rt(const struct radv_physical_device *pdev)
-    return true;
- }
- 
-+/* Ray tracing pipelines have a stack in scratch, which works without FLAT_SCRATCH too. */
-+bool
-+radv_rt_pipelines_enabled(const struct radv_physical_device *pdev)
-+{
-+   return radv_enable_rt(pdev);
-+}
-+
- bool
- radv_emulate_rt(const struct radv_physical_device *pdev)
- {
-@@ -402,6 +416,9 @@ radv_physical_device_init_queue_table(struct radv_physical_device *pdev)
+@@ -402,6 +409,9 @@ radv_physical_device_init_queue_table(struct radv_physical_device *pdev)
     if (radv_compute_queue_enabled(pdev)) {
        pdev->vk_queue_to_radv[idx] = RADV_QUEUE_COMPUTE;
        idx++;
@@ -4789,7 +4776,7 @@ index e23d375..f7cce3c 100644
     }
  
     if (radv_video_decode_queue_enabled(pdev)) {
-@@ -719,20 +736,20 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+@@ -719,20 +729,20 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
        .KHR_device_address_commands = true,
        .KHR_device_fault = true,
        .KHR_device_group = true,
@@ -4816,16 +4803,7 @@ index e23d375..f7cce3c 100644
        .KHR_get_memory_requirements2 = true,
        .KHR_global_priority = true,
        .KHR_image_format_list = true,
-@@ -770,7 +787,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
-       .KHR_push_descriptor = true,
-       .KHR_ray_query = radv_enable_rt(pdev),
-       .KHR_ray_tracing_maintenance1 = radv_enable_rt(pdev),
--      .KHR_ray_tracing_pipeline = radv_enable_rt(pdev),
-+      .KHR_ray_tracing_pipeline = radv_rt_pipelines_enabled(pdev),
-       .KHR_ray_tracing_position_fetch = radv_enable_rt(pdev),
-       .KHR_relaxed_block_layout = true,
-       .KHR_robustness2 = true,
-@@ -844,7 +861,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+@@ -844,7 +854,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
        .EXT_buffer_device_address = true,
        .EXT_calibrated_timestamps = radv_calibrated_timestamps_enabled(pdev),
        .EXT_color_write_enable = true,
@@ -4834,7 +4812,7 @@ index e23d375..f7cce3c 100644
        .EXT_conservative_rasterization = pdev->info.gfx_level >= GFX9,
        .EXT_custom_border_color = true,
        .EXT_custom_resolve = true,
-@@ -860,10 +877,10 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+@@ -860,10 +870,10 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
        .EXT_descriptor_indexing = true,
        .EXT_device_address_binding_report = true,
        .EXT_device_fault = true,
@@ -4847,7 +4825,7 @@ index e23d375..f7cce3c 100644
        .EXT_display_control = true,
  #endif
        .EXT_dynamic_rendering_unused_attachments = true,
-@@ -871,7 +888,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+@@ -871,7 +881,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
        .EXT_extended_dynamic_state2 = true,
        .EXT_extended_dynamic_state3 = true,
        .EXT_external_memory_acquire_unmodified = true,
@@ -4856,7 +4834,7 @@ index e23d375..f7cce3c 100644
        .EXT_external_memory_host = pdev->info.has_userptr,
        .EXT_fragment_shader_interlock = radv_has_pops(pdev),
        .EXT_global_priority = true,
-@@ -885,7 +902,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+@@ -885,7 +895,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
  #ifdef RADV_USE_WSI_PLATFORM
        .EXT_image_compression_control_swapchain = radv_compression_control_enabled(pdev),
  #endif
@@ -4865,7 +4843,7 @@ index e23d375..f7cce3c 100644
        .EXT_image_robustness = true,
        .EXT_image_sliced_view_of_3d = pdev->info.gfx_level >= GFX10,
        .EXT_image_view_min_lod = true,
-@@ -904,12 +921,12 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+@@ -904,7 +914,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
        .EXT_nested_command_buffer = true,
        .EXT_non_seamless_cube_map = true,
        .EXT_pci_bus_info = true,
@@ -4874,13 +4852,7 @@ index e23d375..f7cce3c 100644
        .EXT_physical_device_drm = true,
  #endif
        .EXT_pipeline_creation_cache_control = true,
-       .EXT_pipeline_creation_feedback = true,
--      .EXT_pipeline_library_group_handles = radv_enable_rt(pdev),
-+      .EXT_pipeline_library_group_handles = radv_rt_pipelines_enabled(pdev),
-       .EXT_pipeline_protected_access = radv_tmz_enabled(pdev),
-       .EXT_pipeline_robustness = !pdev->use_llvm,
-       .EXT_post_depth_coverage = pdev->info.gfx_level >= GFX10,
-@@ -956,7 +973,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+@@ -956,7 +966,7 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
        .EXT_zero_initialize_device_memory = true,
        .AMD_buffer_marker = true,
        .AMD_device_coherent_memory = radv_device_coherent_memory_enabled(pdev),
@@ -4889,7 +4861,7 @@ index e23d375..f7cce3c 100644
        .AMD_gcn_shader = true,
        .AMD_gpu_shader_half_float = pdev->info.compiler_info.has_packed_math_16bit,
        .AMD_gpu_shader_int16 = pdev->info.compiler_info.has_packed_math_16bit,
-@@ -1056,7 +1073,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1056,7 +1066,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .sparseResidencyAliased = enable_sparse,
        .variableMultisampleRate = true,
        .shaderResourceMinLod = enable_sparse,
@@ -4898,7 +4870,7 @@ index e23d375..f7cce3c 100644
        .inheritedQueries = true,
  
        /* Vulkan 1.1 */
-@@ -1075,7 +1092,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1075,7 +1085,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
  
        /* Vulkan 1.2 */
        .samplerMirrorClampToEdge = true,
@@ -4907,7 +4879,7 @@ index e23d375..f7cce3c 100644
        .storageBuffer8BitAccess = true,
        .uniformAndStorageBuffer8BitAccess = true,
        .storagePushConstant8 = true,
-@@ -1115,7 +1132,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1115,7 +1125,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .hostQueryReset = true,
        .timelineSemaphore = pdev->info.has_timeline_syncobj,
        .bufferDeviceAddress = true,
@@ -4916,7 +4888,7 @@ index e23d375..f7cce3c 100644
        .bufferDeviceAddressMultiDevice = false,
        .vulkanMemoryModel = true,
        .vulkanMemoryModelDeviceScope = true,
-@@ -1169,7 +1186,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1169,7 +1179,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .pushDescriptor = true,
  
        /* VK_EXT_conditional_rendering */
@@ -4925,7 +4897,7 @@ index e23d375..f7cce3c 100644
        .inheritedConditionalRendering = false,
  
        /* VK_KHR_vertex_attribute_divisor */
-@@ -1255,8 +1272,8 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1255,8 +1265,8 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .mutableDescriptorType = true,
  
        /* VK_KHR_fragment_shading_rate */
@@ -4936,7 +4908,7 @@ index e23d375..f7cce3c 100644
        .attachmentFragmentShadingRate = radv_vrs_attachment_enabled(pdev),
  
        /* VK_KHR_workgroup_memory_explicit_layout */
-@@ -1279,7 +1296,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1279,7 +1289,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
  
        /* VK_KHR_acceleration_structure */
        .accelerationStructure = true,
@@ -4945,33 +4917,28 @@ index e23d375..f7cce3c 100644
        .accelerationStructureIndirectBuild = false,
        .accelerationStructureHostCommands = false,
        .descriptorBindingAccelerationStructureUpdateAfterBind = true,
-@@ -1331,18 +1348,19 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1331,14 +1341,15 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .rayQuery = true,
  
        /* VK_EXT_pipeline_library_group_handles */
 -      .pipelineLibraryGroupHandles = true,
-+      .pipelineLibraryGroupHandles = radv_rt_pipelines_enabled(pdev),
++      .pipelineLibraryGroupHandles = radv_enable_rt(pdev),
  
        /* VK_KHR_ray_tracing_pipeline */
 -      .rayTracingPipeline = true,
 -      .rayTracingPipelineShaderGroupHandleCaptureReplay = true,
-+      .rayTracingPipeline = radv_rt_pipelines_enabled(pdev),
++      .rayTracingPipeline = radv_enable_rt(pdev),
 +      .rayTracingPipelineShaderGroupHandleCaptureReplay =
-+         radv_rt_pipelines_enabled(pdev) && pdev->info.has_replayable_va_32bit,
++         radv_enable_rt(pdev) && pdev->info.has_replayable_va_32bit,
        .rayTracingPipelineShaderGroupHandleCaptureReplayMixed = false,
 -      .rayTracingPipelineTraceRaysIndirect = pdev->info.gfx_level >= GFX7,
 -      .rayTraversalPrimitiveCulling = true,
-+      .rayTracingPipelineTraceRaysIndirect = radv_rt_pipelines_enabled(pdev) && pdev->info.gfx_level >= GFX7,
-+      .rayTraversalPrimitiveCulling = radv_rt_pipelines_enabled(pdev),
++      .rayTracingPipelineTraceRaysIndirect = radv_enable_rt(pdev) && pdev->info.gfx_level >= GFX7,
++      .rayTraversalPrimitiveCulling = radv_enable_rt(pdev),
  
        /* VK_KHR_ray_tracing_maintenance1 */
        .rayTracingMaintenance1 = true,
--      .rayTracingPipelineTraceRaysIndirect2 = radv_enable_rt(pdev) && pdev->info.gfx_level >= GFX7,
-+      .rayTracingPipelineTraceRaysIndirect2 = radv_rt_pipelines_enabled(pdev) && pdev->info.gfx_level >= GFX7,
- 
-       /* VK_KHR_ray_tracing_position_fetch */
-       .rayTracingPositionFetch = true,
-@@ -1357,7 +1375,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1357,7 +1368,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .meshShader = taskmesh_en,
        .taskShader = taskmesh_en,
        .multiviewMeshShader = taskmesh_en,
@@ -4980,7 +4947,7 @@ index e23d375..f7cce3c 100644
        .meshShaderQueries = false,
  
        /* VK_EXT_depth_clip_control */
-@@ -1430,7 +1448,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1430,7 +1441,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
  
        /* VK_EXT_descriptor_buffer */
        .descriptorBuffer = true,
@@ -4989,7 +4956,7 @@ index e23d375..f7cce3c 100644
        .descriptorBufferImageLayoutIgnored = true,
        .descriptorBufferPushDescriptors = true,
  
-@@ -1452,7 +1470,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1452,7 +1463,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .dynamicRenderingUnusedAttachments = true,
  
        /* VK_KHR_fragment_shader_barycentric */
@@ -4998,7 +4965,7 @@ index e23d375..f7cce3c 100644
  
        /* VK_EXT_depth_bias_control */
        .depthBiasControl = true,
-@@ -1551,8 +1569,8 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1551,8 +1562,8 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
        .depthClampControl = true,
  
        /* VK_EXT_device_generated_commands */
@@ -5009,7 +4976,7 @@ index e23d375..f7cce3c 100644
  
        /* VK_KHR_maintenance8 */
        .maintenance8 = true,
-@@ -1655,7 +1673,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
+@@ -1655,7 +1666,7 @@ radv_physical_device_get_features(const struct radv_physical_device *pdev, struc
  
        /* VK_EXT_descriptor_heap */
        .descriptorHeap = true,
@@ -5018,16 +4985,7 @@ index e23d375..f7cce3c 100644
  
        /* VK_KHR_shader_constant_data */
        .shaderConstantData = true,
-@@ -1789,7 +1807,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
- 
-    VkShaderStageFlags taskmesh_stages =
-       radv_taskmesh_enabled(pdev) ? VK_SHADER_STAGE_MESH_BIT_EXT | VK_SHADER_STAGE_TASK_BIT_EXT : 0;
--   VkShaderStageFlags rt_stages = radv_enable_rt(pdev) ? RADV_RT_STAGE_BITS : 0;
-+   VkShaderStageFlags rt_stages = radv_rt_pipelines_enabled(pdev) ? RADV_RT_STAGE_BITS : 0;
- 
-    bool accel_dot = pdev->info.compiler_info.has_accelerated_dot_product;
-    bool gfx11plus = pdev->info.gfx_level >= GFX11;
-@@ -1805,7 +1823,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -1805,7 +1816,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
     VkQueueFlags copy_memory_indirect_queues = 0;
     if (radv_graphics_queue_enabled(pdev))
        copy_memory_indirect_queues |= VK_QUEUE_GRAPHICS_BIT;
@@ -5036,7 +4994,7 @@ index e23d375..f7cce3c 100644
        copy_memory_indirect_queues |= VK_QUEUE_COMPUTE_BIT;
  
     pdev->vk.properties = (struct vk_properties){
-@@ -1831,7 +1849,8 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -1831,7 +1842,8 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
        .maxMemoryAllocationCount = UINT32_MAX,
        .maxSamplerAllocationCount = 64 * 1024,
        .bufferImageGranularity = 1,
@@ -5046,7 +5004,7 @@ index e23d375..f7cce3c 100644
        .maxBoundDescriptorSets = MAX_SETS,
        .maxPerStageDescriptorSamplers = max_descriptor_set_size,
        .maxPerStageDescriptorUniformBuffers = max_descriptor_set_size,
-@@ -1925,7 +1944,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -1925,7 +1937,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
        .optimalBufferCopyOffsetAlignment = 1,
        .optimalBufferCopyRowPitchAlignment = 1,
        .nonCoherentAtomSize = 64,
@@ -5055,7 +5013,7 @@ index e23d375..f7cce3c 100644
        .sparseResidencyAlignedMipSize = enable_sparse && !pdev->info.has_sparse_unaligned_mip_size,
        .sparseResidencyStandard2DBlockShape = enable_sparse,
        .sparseResidencyStandard3DBlockShape = enable_sparse && pdev->info.has_sparse_image_standard_3d,
-@@ -2091,7 +2110,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -2091,7 +2103,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
        .maxDiscardRectangles = MAX_DISCARD_RECTANGLES,
  
        /* VK_EXT_external_memory_host */
@@ -5064,7 +5022,7 @@ index e23d375..f7cce3c 100644
  
        /* VK_AMD_shader_core_properties */
        /* Shader engines. */
-@@ -2135,7 +2154,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -2135,7 +2147,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
            */
           pdev->info.family != CHIP_NAVI21 && pdev->info.family != CHIP_NAVI22 && pdev->info.family != CHIP_VANGOGH,
  
@@ -5073,7 +5031,7 @@ index e23d375..f7cce3c 100644
        /* VK_EXT_pci_bus_info */
        .pciDomain = pdev->bus_info.domain,
        .pciBus = pdev->bus_info.bus,
-@@ -2315,7 +2334,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -2315,7 +2327,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
        .cooperativeMatrixSupportedStages = VK_SHADER_STAGE_COMPUTE_BIT,
  
        /* VK_EXT_map_memory_placed */
@@ -5082,7 +5040,7 @@ index e23d375..f7cce3c 100644
  
        /* VK_EXT_nested_command_buffer */
        .maxCommandBufferNestingLevel = UINT32_MAX,
-@@ -2425,12 +2444,14 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -2425,12 +2437,14 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
     snprintf(p->driverInfo, VK_MAX_DRIVER_INFO_SIZE, "Mesa " PACKAGE_VERSION MESA_GIT_SHA1 "%s",
              radv_get_compiler_string(pdev));
  
@@ -5097,7 +5055,7 @@ index e23d375..f7cce3c 100644
  
     /* VK_EXT_host_image_copy */
     static const VkImageLayout supported_layouts[] = {
-@@ -2473,7 +2494,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
+@@ -2473,7 +2487,7 @@ radv_get_physical_device_properties(struct radv_physical_device *pdev)
     p->identicalMemoryTypeRequirements = false;
  
     /* VK_EXT_physical_device_drm */
@@ -5106,7 +5064,7 @@ index e23d375..f7cce3c 100644
     if (pdev->available_nodes & (1 << DRM_NODE_PRIMARY)) {
        p->drmHasPrimary = true;
        p->drmPrimaryMajor = (int64_t)major(pdev->primary_devid);
-@@ -2518,13 +2539,14 @@ static VkResult
+@@ -2518,13 +2532,14 @@ static VkResult
  radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm_device,
                                  struct radv_physical_device **pdev_out)
  {
@@ -5122,7 +5080,7 @@ index e23d375..f7cce3c 100644
     const char *path = drm_device->nodes[DRM_NODE_RENDER];
     enum radv_drm_device_type drm_device_type;
     drmVersionPtr version;
-@@ -2568,6 +2590,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
+@@ -2568,6 +2583,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
  
     if (instance->debug_flags & RADV_DEBUG_STARTUP)
        fprintf(stderr, "radv: info: Found device '%s'.\n", path);
@@ -5130,7 +5088,7 @@ index e23d375..f7cce3c 100644
  
     struct radv_physical_device *pdev =
        vk_zalloc2(&instance->vk.alloc, NULL, sizeof(*pdev), 8, VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE);
-@@ -2585,14 +2608,18 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
+@@ -2585,14 +2601,18 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
        goto fail_alloc;
     }
  
@@ -5151,7 +5109,7 @@ index e23d375..f7cce3c 100644
     if (result != VK_SUCCESS) {
        result = vk_errorf(instance, result, "failed to query GPU info");
        goto fail_base;
-@@ -2621,6 +2648,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
+@@ -2621,6 +2641,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
     pdev->sync_types[num_sync_types++] = NULL;
     pdev->vk.supported_sync_types = pdev->sync_types;
  
@@ -5159,7 +5117,7 @@ index e23d375..f7cce3c 100644
     if (instance->vk.enabled_extensions.KHR_display) {
        wsi_master_fd = open(drm_device->nodes[DRM_NODE_PRIMARY], O_RDWR | O_CLOEXEC);
        if (wsi_master_fd >= 0) {
-@@ -2639,6 +2667,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
+@@ -2639,6 +2660,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
        if (fd != -1)
           wsi_syncobj_fd = os_dupfd_cloexec(fd);
     }
@@ -5167,7 +5125,7 @@ index e23d375..f7cce3c 100644
  
     /* Allow all devices on a virtual winsys, otherwise do a basic support check. */
     if (!radv_is_gpu_supported(&pdev->info)) {
-@@ -2694,11 +2723,16 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
+@@ -2694,11 +2716,16 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
  
     pdev->dcc_msaa_allowed = (instance->perftest_flags & RADV_PERFTEST_DCC_MSAA);
  
@@ -5185,7 +5143,7 @@ index e23d375..f7cce3c 100644
  
     if (pdev->info.gfx_level == GFX12) {
        const char *gfx12_hiz_wa_str = instance->drirc.performance.gfx12_hiz_wa;
-@@ -2770,6 +2804,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
+@@ -2770,6 +2797,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
     radv_physical_device_get_supported_extensions(pdev, &pdev->vk.supported_extensions);
     radv_physical_device_get_features(pdev, &pdev->vk.supported_features);
  
@@ -5193,7 +5151,7 @@ index e23d375..f7cce3c 100644
     struct stat primary_stat = {0}, render_stat = {0};
  
     pdev->available_nodes = drm_device->available_nodes;
-@@ -2790,6 +2825,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
+@@ -2790,6 +2818,7 @@ radv_physical_device_try_create(struct radv_instance *instance, drmDevicePtr drm
        goto fail_perfcounters;
     }
     pdev->render_devid = render_stat.st_rdev;
@@ -5201,7 +5159,7 @@ index e23d375..f7cce3c 100644
  
     if (radv_device_get_cache_uuid(pdev, pdev->cache_uuid)) {
        result = vk_errorf(instance, VK_ERROR_INITIALIZATION_FAILED, "cannot generate UUID");
-@@ -2875,10 +2911,25 @@ fail_fd:
+@@ -2875,10 +2904,25 @@ fail_fd:
  #endif
  }
  
@@ -5228,7 +5186,7 @@ index e23d375..f7cce3c 100644
     bool supported_device = false;
  
     if (!(device->available_nodes & (1 << DRM_NODE_RENDER)))
-@@ -2919,7 +2970,7 @@ radv_physical_device_destroy(struct vk_physical_device *vk_device)
+@@ -2919,7 +2963,7 @@ radv_physical_device_destroy(struct vk_physical_device *vk_device)
     if (pdev->wsi_syncobj_fd != -1)
        close(pdev->wsi_syncobj_fd);
     simple_mtx_destroy(&pdev->drm_device_mtx);
@@ -5237,7 +5195,7 @@ index e23d375..f7cce3c 100644
     if (pdev->drm_device)
        ac_drm_device_deinitialize(pdev->drm_device);
  #endif
-@@ -2953,7 +3004,7 @@ radv_get_physical_device_queue_family_properties(struct radv_physical_device *pd
+@@ -2953,7 +2997,7 @@ radv_get_physical_device_queue_family_properties(struct radv_physical_device *pd
     if (radv_graphics_queue_enabled(pdev))
        num_queue_families++;
  
@@ -5246,7 +5204,7 @@ index e23d375..f7cce3c 100644
        num_queue_families++;
  
     if (radv_video_decode_queue_enabled(pdev))
-@@ -2981,8 +3032,8 @@ radv_get_physical_device_queue_family_properties(struct radv_physical_device *pd
+@@ -2981,8 +3025,8 @@ radv_get_physical_device_queue_family_properties(struct radv_physical_device *pd
     idx = 0;
     if (radv_graphics_queue_enabled(pdev)) {
        if (*pCount >= 1) {
@@ -5257,7 +5215,7 @@ index e23d375..f7cce3c 100644
           *pQueueFamilyProperties[idx] = (VkQueueFamilyProperties){
              .queueFlags = gfx_flags | radv_queue_family_protected_flag(pdev, RADV_QUEUE_GENERAL),
              .queueCount = 1,
-@@ -2993,12 +3044,14 @@ radv_get_physical_device_queue_family_properties(struct radv_physical_device *pd
+@@ -2993,12 +3037,14 @@ radv_get_physical_device_queue_family_properties(struct radv_physical_device *pd
        }
     }
  
@@ -5276,7 +5234,7 @@ index e23d375..f7cce3c 100644
              .timestampValidBits = 64,
              .minImageTransferGranularity = (VkExtent3D){1, 1, 1},
           };
-@@ -3149,7 +3202,7 @@ radv_GetPhysicalDeviceQueueFamilyProperties2(VkPhysicalDevice physicalDevice, ui
+@@ -3149,7 +3195,7 @@ radv_GetPhysicalDeviceQueueFamilyProperties2(VkPhysicalDevice physicalDevice, ui
     }
  }
  
@@ -5285,7 +5243,7 @@ index e23d375..f7cce3c 100644
  struct radeon_winsys_heap_info {
     uint64_t allocated_vram;
     uint64_t vram_usage;
-@@ -3163,6 +3216,15 @@ static void
+@@ -3163,6 +3209,15 @@ static void
  radv_query_heap_info(struct radv_physical_device *pdev, struct radeon_winsys_heap_info *heap_info)
  {
     memset(heap_info, 0, sizeof(*heap_info));
@@ -5302,7 +5260,7 @@ index e23d375..f7cce3c 100644
  #else
  static void
 diff --git a/src/amd/vulkan/radv_physical_device.h b/src/amd/vulkan/radv_physical_device.h
-index b2b681c..f179f96 100644
+index b2b681c..1a1ff5c 100644
 --- a/src/amd/vulkan/radv_physical_device.h
 +++ b/src/amd/vulkan/radv_physical_device.h
 @@ -28,7 +28,7 @@
@@ -5314,15 +5272,7 @@ index b2b681c..f179f96 100644
  #include <xf86drm.h>
  #endif
  
-@@ -131,6 +131,7 @@ struct radv_physical_device {
-    /* Whether to use the LLVM compiler backend */
-    bool use_llvm;
- 
-+
-    /* Whether to emulate ETC2 image support on HW without support. */
-    bool emulate_etc2;
- 
-@@ -151,7 +152,7 @@ struct radv_physical_device {
+@@ -151,7 +151,7 @@ struct radv_physical_device {
     /* Bitmask of memory types that are protected. */
     uint32_t memory_types_protected;
  
@@ -5331,7 +5281,7 @@ index b2b681c..f179f96 100644
     int available_nodes;
     drmPciBusInfo bus_info;
  
-@@ -218,15 +219,28 @@ radv_physical_device_instance(const struct radv_physical_device *pdev)
+@@ -218,15 +218,28 @@ radv_physical_device_instance(const struct radv_physical_device *pdev)
     return (struct radv_instance *)pdev->vk.instance;
  }
  
@@ -5363,16 +5313,7 @@ index b2b681c..f179f96 100644
  static inline bool
  radv_has_shader_buffer_float_minmax(const struct radv_physical_device *pdev, unsigned bitsize)
  {
-@@ -262,6 +276,8 @@ bool radv_host_image_copy_enabled(const struct radv_physical_device *pdev);
- 
- bool radv_enable_rt(const struct radv_physical_device *pdev);
- 
-+bool radv_rt_pipelines_enabled(const struct radv_physical_device *pdev);
-+
- bool radv_emulate_rt(const struct radv_physical_device *pdev);
- 
- bool radv_use_bvh8(const struct radv_physical_device *pdev);
-@@ -272,6 +288,10 @@ bool radv_are_dcc_stores_disabled(const struct radv_physical_device *pdev);
+@@ -272,6 +285,10 @@ bool radv_are_dcc_stores_disabled(const struct radv_physical_device *pdev);
  
  bool radv_are_dcc_mips_disabled(const struct radv_physical_device *pdev);
  
@@ -5383,7 +5324,7 @@ index b2b681c..f179f96 100644
  VkResult create_drm_physical_device(struct vk_instance *vk_instance, struct _drmDevice *device,
                                      struct vk_physical_device **out);
  
-@@ -283,6 +303,9 @@ bool radv_transfer_queue_enabled(const struct radv_physical_device *pdev);
+@@ -283,6 +300,9 @@ bool radv_transfer_queue_enabled(const struct radv_physical_device *pdev);
  
  bool radv_compute_queue_enabled(const struct radv_physical_device *pdev);
  

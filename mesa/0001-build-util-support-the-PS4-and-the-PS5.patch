@@ -8,10 +8,10 @@ Subject: [PATCH 1/8] build, util: support the PS4 and the PS5
  meson.options                  | 11 ++++++-
  src/c11/threads.h              | 57 +++++++++++++++++++---------------
  src/util/disk_cache_os.c       |  3 +-
- src/util/futex.c               | 31 ++++++++++++++++++
+ src/util/futex.c               | 36 +++++++++++++++++++++
  src/util/os_file.c             |  4 +--
  src/vulkan/runtime/vk_device.c |  2 +-
- 7 files changed, 114 insertions(+), 35 deletions(-)
+ 7 files changed, 119 insertions(+), 35 deletions(-)
 
 diff --git a/meson.build b/meson.build
 index d6e3a8b..b5f8775 100644
@@ -247,7 +247,7 @@ index 66a3f5b..b1d9496 100644
                 goto path_fail;
           } else {
 diff --git a/src/util/futex.c b/src/util/futex.c
-index df3e949..ccb5871 100644
+index df3e949..4e121a5 100644
 --- a/src/util/futex.c
 +++ b/src/util/futex.c
 @@ -63,6 +63,7 @@ int futex_wait(uint32_t *addr, int32_t value, const struct timespec *timeout)
@@ -293,8 +293,16 @@ index df3e949..ccb5871 100644
  int futex_wait(uint32_t *addr, int32_t value, const struct timespec *timeout)
  {
     void *uaddr = NULL, *uaddr2 = NULL;
-@@ -89,6 +118,8 @@ int futex_wait(uint32_t *addr, int32_t value, const struct timespec *timeout)
+@@ -86,9 +115,16 @@ int futex_wait(uint32_t *addr, int32_t value, const struct timespec *timeout)
+       uaddr2 = (void *)&tmo;
+    }
+ 
++#ifdef __SCE__
++   /* -1 and errno, as on Linux: util_queue_fence_wait_timeout() finds no timeout otherwise. */
++   return _umtx_op(addr, UMTX_OP_WAIT_UINT, (uint32_t)value, uaddr, uaddr2);
++#else
     return _umtx_op(addr, UMTX_OP_WAIT_UINT, (uint32_t)value, uaddr, uaddr2) == -1 ? errno : 0;
++#endif
  }
  
 +#endif /* __ORBIS__ */

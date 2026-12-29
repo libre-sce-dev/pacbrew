@@ -10,10 +10,10 @@ Subject: [PATCH 3/8] radv: add a PS4 winsys
  src/amd/vulkan/winsys/ps4/radv_ps4_platform.c | 407 +++++++++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_platform.h |  89 +++
  src/amd/vulkan/winsys/ps4/radv_ps4_sync.c     | 204 +++++++
- src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c   | 538 ++++++++++++++++
+ src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c   | 539 ++++++++++++++++
  src/amd/vulkan/winsys/ps4/radv_ps4_winsys.h   | 160 +++++
  .../vulkan/winsys/radv_sce_winsys_public.h    |  32 +
- 9 files changed, 2447 insertions(+)
+ 9 files changed, 2448 insertions(+)
  create mode 100644 include/sce_system.h
  create mode 100644 src/amd/vulkan/winsys/ps4/radv_ps4_bo.c
  create mode 100644 src/amd/vulkan/winsys/ps4/radv_ps4_cs.c
@@ -1779,10 +1779,10 @@ index 0000000..b77285a
 +}
 diff --git a/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c b/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c
 new file mode 100644
-index 0000000..d5e0f1d
+index 0000000..f87a185
 --- /dev/null
 +++ b/src/amd/vulkan/winsys/ps4/radv_ps4_winsys.c
-@@ -0,0 +1,538 @@
+@@ -0,0 +1,539 @@
 +/*
 + * Copyright © 2026 John Törnblom
 + *
@@ -1853,8 +1853,9 @@ index 0000000..d5e0f1d
 +{
 +   const uint64_t submitted = p_atomic_read(&queue->submitted_seq);
 +   const uint32_t marker = *queue->marker;
-+   /* The latest sequence number with the marker's low bits that is not past the submitted one. */
-+   const uint64_t completed = submitted - (uint32_t)((uint32_t)submitted - marker);
++   /* The sequence number with these low bits nearest to the submitted one. It may be past it, if
++    * another thread submitted since that was read. */
++   const uint64_t completed = submitted + (int32_t)(marker - (uint32_t)submitted);
 +   uint64_t known = p_atomic_read(&queue->completed_seq);
 +
 +   while (completed > known) {
