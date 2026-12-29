@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-libpsl
 pkgver=0.23.3
-pkgrel=1
+pkgrel=2
 pkgdesc='Public Suffix List library'
 url='https://github.com/rockdaboot/libpsl'
 arch=('ps4' 'ps5')
@@ -19,7 +19,7 @@ build() {
 
     ./configure --prefix="${PREFIX}" --host=x86_64-pc-freebsd \
 		--enable-static --disable-shared \
-		--disable-nls --disable--gtk-doc-html \
+		--disable-nls --disable-gtk-doc-html \
 		--disable-man
     ${MAKE} bin_PROGRAMS= bin_SCRIPTS=
 }
