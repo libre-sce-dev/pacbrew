@@ -1,0 +1,47 @@
+source ../platform.sh
+
+pkgname=${PLATFORM}-sdl3_image
+pkgver=3.4.10
+pkgrel=1
+pkgdesc='Loads images of many formats into SDL3 surfaces and textures'
+arch=('ps4' 'ps5')
+url='https://github.com/libsdl-org/SDL_image'
+license=('Zlib')
+options=(!strip staticlibs)
+source=("${url}/releases/download/release-${pkgver}/SDL3_image-${pkgver}.tar.gz")
+sha256sums=('081f583c499b34e0b573d84b7e13cdb6f74328eb35510e1a38504f22a20f7ebb')
+groups=("${PLATFORM}-dev")
+makedepends=("libre-sce-sdk")
+depends=("${PLATFORM}-sdl3"
+	 "${PLATFORM}-libpng"
+	 "${PLATFORM}-libjpeg-turbo"
+	 "${PLATFORM}-libwebp")
+
+prepare() {
+    cd SDL3_image-${pkgver}
+
+    # The static libwebp needs libsharpyuv, which CMake users would have to add themselves
+    sed -i 's/set(webp_LINK_LIBRARIES ""/set(webp_LINK_LIBRARIES "sharpyuv"/' cmake/Findwebp.cmake
+}
+
+build() {
+    source "${TOOLCHAIN}"
+    cd SDL3_image-${pkgver}
+
+    ${CMAKE} -B build -S . \
+	     -DCMAKE_BUILD_TYPE=Release \
+	     -DSDLIMAGE_SAMPLES=OFF \
+	     -DSDLIMAGE_STRICT=ON \
+	     -DSDLIMAGE_DEPS_SHARED=OFF \
+	     -DSDLIMAGE_BACKEND_STB=OFF \
+	     -DSDLIMAGE_AVIF=OFF \
+	     -DSDLIMAGE_TIF=OFF
+    ${CMAKE} --build build
+}
+
+package() {
+    source "${TOOLCHAIN}"
+    cd SDL3_image-${pkgver}
+
+    DESTDIR="${pkgdir}/${SYSROOT}" ${CMAKE} --install build
+}

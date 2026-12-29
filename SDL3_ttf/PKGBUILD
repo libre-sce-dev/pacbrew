@@ -1,0 +1,36 @@
+source ../platform.sh
+
+pkgname=${PLATFORM}-sdl3_ttf
+pkgver=3.2.2
+pkgrel=1
+pkgdesc='Draws text with TrueType fonts in SDL3 programs'
+arch=('ps4' 'ps5')
+url='https://github.com/libsdl-org/SDL_ttf'
+license=('Zlib')
+options=(!strip staticlibs)
+source=("${url}/releases/download/release-${pkgver}/SDL3_ttf-${pkgver}.tar.gz")
+sha256sums=('63547d58d0185c833213885b635a2c0548201cc8f301e6587c0be1a67e1e045d')
+groups=("${PLATFORM}-dev")
+makedepends=("libre-sce-sdk")
+depends=("${PLATFORM}-sdl3"
+	 "${PLATFORM}-freetype"
+	 "${PLATFORM}-harfbuzz")
+
+build() {
+    source "${TOOLCHAIN}"
+    cd SDL3_ttf-${pkgver}
+
+    ${CMAKE} -B build -S . \
+	     -DCMAKE_BUILD_TYPE=Release \
+	     -DSDLTTF_SAMPLES=OFF \
+	     -DSDLTTF_STRICT=ON \
+	     -DSDLTTF_PLUTOSVG=OFF
+    ${CMAKE} --build build
+}
+
+package() {
+    source "${TOOLCHAIN}"
+    cd SDL3_ttf-${pkgver}
+
+    DESTDIR="${pkgdir}/${SYSROOT}" ${CMAKE} --install build
+}

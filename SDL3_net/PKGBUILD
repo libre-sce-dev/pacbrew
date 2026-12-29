@@ -1,0 +1,32 @@
+source ../platform.sh
+
+pkgname=${PLATFORM}-sdl3_net
+pkgver=3.2.0
+pkgrel=1
+pkgdesc='Portable networking for SDL3 programs'
+arch=('ps4' 'ps5')
+url='https://github.com/libsdl-org/SDL_net'
+license=('Zlib')
+options=(!strip staticlibs)
+source=("${url}/releases/download/release-${pkgver}/SDL3_net-${pkgver}.tar.gz")
+sha256sums=('098522fc26d4e302ef9348aee6e76e67fe504dfefd7f596236568f8330570c41')
+groups=("${PLATFORM}-dev")
+makedepends=("libre-sce-sdk")
+depends=("${PLATFORM}-sdl3")
+
+build() {
+    source "${TOOLCHAIN}"
+    cd SDL3_net-${pkgver}
+
+    ${CMAKE} -B build -S . \
+	     -DCMAKE_BUILD_TYPE=Release \
+	     -DSDLNET_SAMPLES=OFF
+    ${CMAKE} --build build
+}
+
+package() {
+    source "${TOOLCHAIN}"
+    cd SDL3_net-${pkgver}
+
+    DESTDIR="${pkgdir}/${SYSROOT}" ${CMAKE} --install build
+}

@@ -26,7 +26,8 @@ PKGS=(sdk libcxx openmp fast_float fmt glm
       ncurses physfs
       vulkan-headers mesa glslang glu glew
       ffmpeg
-      SDL3 sdl2-compat SDL2_mixer SDL2_ttf SDL2_image SDL2_net SDL2_gfx SDL2_kitchensink
+      SDL3 SDL3_mixer SDL3_ttf SDL3_image SDL3_net
+      sdl2-compat SDL2_mixer SDL2_ttf SDL2_image SDL2_net SDL2_gfx
       imgui openal
       libplacebo mpv rmlui)
 
