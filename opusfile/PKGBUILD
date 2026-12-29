@@ -1,0 +1,33 @@
+source ../platform.sh
+
+pkgname=${PLATFORM}-opusfile
+pkgver=0.12
+pkgrel=1
+pkgdesc='Decodes and seeks in .opus files and streams'
+arch=('ps4' 'ps5')
+url='https://opus-codec.org'
+license=('BSD-3-Clause')
+source=("https://ftp.osuosl.org/pub/xiph/releases/opus/opusfile-$pkgver.tar.gz")
+sha256sums=('118d8601c12dd6a44f52423e68ca9083cc9f2bfe72da7a8c1acb22a80ae3550b')
+options=(!strip !libtool staticlibs)
+groups=("${PLATFORM}-dev")
+makedepends=("libre-sce-sdk")
+depends=("${PLATFORM}-libogg" "${PLATFORM}-opus" "${PLATFORM}-openssl")
+
+build() {
+    source "${TOOLCHAIN}"
+    cd opusfile-$pkgver
+
+    ./configure --prefix="${PREFIX}" --host=x86_64-pc-freebsd \
+		--enable-static --disable-shared \
+		--disable-examples --disable-doc
+    ${MAKE}
+}
+
+package() {
+    source "${TOOLCHAIN}"
+    cd opusfile-$pkgver
+
+    export DESTDIR="${pkgdir}/${SYSROOT}"
+    ${MAKE} install
+}

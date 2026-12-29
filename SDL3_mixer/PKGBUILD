@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-sdl3_mixer
 pkgver=3.2.6
-pkgrel=1
+pkgrel=2
 pkgdesc='Plays and mixes music and sounds in SDL3 programs'
 arch=('ps4' 'ps5')
 url='https://github.com/libsdl-org/SDL_mixer'
@@ -12,7 +12,7 @@ source=("${url}/releases/download/release-${pkgver}/SDL3_mixer-${pkgver}.tar.gz"
 sha256sums=('21ae2d101350e0aae075383c01a51aa5a66f18bf87181fd83df1707926b50569')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
-depends=("${PLATFORM}-sdl3")
+depends=("${PLATFORM}-sdl3" "${PLATFORM}-opusfile")
 
 build() {
     source "${TOOLCHAIN}"
@@ -27,7 +27,6 @@ build() {
 	     -DSDLMIXER_FLAC_LIBFLAC=OFF \
 	     -DSDLMIXER_MP3_MPG123=OFF \
 	     -DSDLMIXER_VORBIS_VORBISFILE=OFF \
-	     -DSDLMIXER_OPUS=OFF \
 	     -DSDLMIXER_GME=OFF \
 	     -DSDLMIXER_MOD=OFF \
 	     -DSDLMIXER_MIDI_FLUIDSYNTH=OFF \
