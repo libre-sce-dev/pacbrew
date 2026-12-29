@@ -1,0 +1,258 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
+Date: Tue, 29 Dec 2026 01:19:01 +0100
+Subject: [PATCH] ps4, ps5: a static library, with SDL3 linked in
+
+---
+ CMakeLists.txt                       | 23 ++++++++++++++++++++---
+ SDL2Config.cmake.in                  |  5 +++++
+ include/SDL2/SDL_config_unix.h.cmake | 10 ++++++++--
+ include/SDL2/SDL_hints.h             |  3 +++
+ include/SDL2/SDL_main.h              |  4 ++++
+ include/SDL2/SDL_platform.h          |  8 ++++++++
+ src/SDLmain/dummy/SDL_dummy_main.c   |  6 ++++++
+ src/dynapi/SDL_dynapi.h              |  2 ++
+ src/sdl2_compat.c                    | 17 +++++++++++++++++
+ 9 files changed, 73 insertions(+), 5 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2ee3de5..2c55a29 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -274,7 +274,14 @@ if(APPLE)
+   endforeach()
+ endif()
+ 
+-add_library(SDL2 SHARED ${SDL2COMPAT_SRCS})
++if(ORBIS OR PROSPERO)
++  # Has SDL3 linked in, so that programs do not need to ship either library
++  find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3-static)
++  add_library(SDL2 STATIC ${SDL2COMPAT_SRCS})
++  target_link_libraries(SDL2 PUBLIC SDL3::SDL3-static)
++else()
++  add_library(SDL2 SHARED ${SDL2COMPAT_SRCS})
++endif()
+ add_library(SDL2::SDL2 ALIAS SDL2)
+ SDL_AddCommonCompilerFlags(SDL2 WERROR "${SDL2COMPAT_WERROR}")
+ target_link_libraries(SDL2 PRIVATE $<BUILD_INTERFACE:SDL3::Headers>)
+@@ -359,7 +366,7 @@ if(APPLE)
+       OUTPUT_NAME "SDL2-2.0"
+       SOVERSION "0"
+   )
+-elseif(UNIX AND NOT ANDROID)
++elseif(UNIX AND NOT ANDROID AND NOT ORBIS AND NOT PROSPERO)
+   # !!! FIXME: check OUTPUT_NAME value
+   set_target_properties(SDL2 PROPERTIES
+     OUTPUT_NAME "SDL2-2.0"
+@@ -422,6 +429,9 @@ if(WIN32)
+ else()
+     add_library(SDL2main STATIC src/SDLmain/dummy/SDL_dummy_main.c)
+ endif()
++if(ORBIS OR PROSPERO)
++  target_link_libraries(SDL2main PUBLIC SDL3::SDL3-static)
++endif()
+ add_library(SDL2::SDL2main ALIAS SDL2main)
+ target_include_directories(SDL2main
+     PRIVATE
+@@ -600,6 +610,13 @@ if(SDL2COMPAT_INSTALL)
+     set(SDL_RLD_FLAGS "")  # !!! FIXME: this forces rpath, which we might want?
+     set(SDL_LIBS "-lSDL2")
+     set(SDL_STATIC_LIBS "")
++    if(ORBIS OR PROSPERO)
++      # The libraries of SDL3, as in its sdl3.pc
++      set(SDL_LIBS "-lSDL2main -lSDL2 -lSDL3 -pthread -lm -liconv -lScePad -lSceUserService -lSceSystemService -lSceAudioOut -lSceKeyboard -lSceImeDialog")
++      if(ORBIS)
++        string(APPEND SDL_LIBS " -lSceSysmodule -lSceAppContent")
++      endif()
++    endif()
+     foreach(lib ${CMAKE_DL_LIBS})
+       set(SDL_STATIC_LIBS "-l${lib}")
+     endforeach()
+@@ -636,7 +653,7 @@ if(SDL2COMPAT_INSTALL)
+ 
+   set(SOEXT ${CMAKE_SHARED_LIBRARY_SUFFIX})
+   get_target_property(SONAME SDL2 OUTPUT_NAME)
+-  if(UNIX AND NOT ANDROID)
++  if(UNIX AND NOT ANDROID AND NOT ORBIS AND NOT PROSPERO)
+     install(CODE "
+       execute_process(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink
+         \"lib${SONAME}${SOPOSTFIX}${SOEXT}\" \"libSDL2${SOPOSTFIX}${SOEXT}\"
+diff --git a/SDL2Config.cmake.in b/SDL2Config.cmake.in
+index 80c1b99..7f1b69d 100644
+--- a/SDL2Config.cmake.in
++++ b/SDL2Config.cmake.in
+@@ -10,6 +10,11 @@ set_package_properties(SDL2 PROPERTIES
+ 
+ set(SDL2_FOUND TRUE)
+ 
++if(ORBIS OR PROSPERO)
++  include(CMakeFindDependencyMacro)
++  find_dependency(SDL3 COMPONENTS SDL3-static)
++endif()
++
+ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/SDL2Targets.cmake")
+   include("${CMAKE_CURRENT_LIST_DIR}/SDL2Targets.cmake")
+   set(SDL2_SDL2_FOUND TRUE)
+diff --git a/include/SDL2/SDL_config_unix.h.cmake b/include/SDL2/SDL_config_unix.h.cmake
+index 166900a..811faf3 100644
+--- a/include/SDL2/SDL_config_unix.h.cmake
++++ b/include/SDL2/SDL_config_unix.h.cmake
+@@ -260,13 +260,19 @@
+ #define SDL_VIDEO_OPENGL 1
+ #define SDL_VIDEO_OPENGL_ES 1
+ #define SDL_VIDEO_OPENGL_ES2 1
++#ifndef __SCE__
+ #define SDL_VIDEO_OPENGL_GLX 1
+-#if defined(__LINUX__)
++#endif
++#if defined(__LINUX__) || defined(__SCE__)
+ #define SDL_VIDEO_OPENGL_EGL 1
+ #endif
++#ifdef __SCE__
++#define SDL_VIDEO_RENDER_OGL 1
++#define SDL_VIDEO_RENDER_OGL_ES2 1
++#endif
+ 
+ /* Enable Vulkan support */
+-#if defined(__LINUX__)
++#if defined(__LINUX__) || defined(__SCE__)
+ #define SDL_VIDEO_VULKAN 1
+ #endif
+ 
+diff --git a/include/SDL2/SDL_hints.h b/include/SDL2/SDL_hints.h
+index 925ff22..59a8f93 100644
+--- a/include/SDL2/SDL_hints.h
++++ b/include/SDL2/SDL_hints.h
+@@ -2281,6 +2281,9 @@ extern "C" {
+  */
+ #define SDL_HINT_VIDEO_EGL_ALLOW_TRANSPARENCY "SDL_VIDEO_EGL_ALLOW_TRANSPARENCY"
+ 
++/* Whether an OpenGL window with 10 bits per component shows HDR10, if the screen takes it: "0" (default) or "1". */
++#define SDL_HINT_VIDEO_PS4_HDR "SDL_VIDEO_PS4_HDR"
++
+ /**
+  * A variable controlling whether the graphics context is externally managed.
+  *
+diff --git a/include/SDL2/SDL_main.h b/include/SDL2/SDL_main.h
+index e4fdea5..5f6798e 100644
+--- a/include/SDL2/SDL_main.h
++++ b/include/SDL2/SDL_main.h
+@@ -101,6 +101,10 @@
+  */
+ #define SDL_MAIN_AVAILABLE
+ 
++#elif defined(__PS4__) || defined(__PS5__)
++/* SDL provides a main function that goes back to the home screen when the program exits */
++#define SDL_MAIN_AVAILABLE
++
+ #elif defined(__PS2__)
+ #define SDL_MAIN_AVAILABLE
+ 
+diff --git a/include/SDL2/SDL_platform.h b/include/SDL2/SDL_platform.h
+index 36df782..6355a4d 100644
+--- a/include/SDL2/SDL_platform.h
++++ b/include/SDL2/SDL_platform.h
+@@ -214,6 +214,14 @@
+ #if defined(PS2)
+ #define __PS2__ 1
+ #endif
++#if defined(__ORBIS__)
++#undef __PS4__
++#define __PS4__ 1
++#endif
++#if defined(__PROSPERO__)
++#undef __PS5__
++#define __PS5__ 1
++#endif
+ 
+ /* The NACL compiler defines __native_client__ and __pnacl__
+  * Ref: http://www.chromium.org/nativeclient/pnacl/stability-of-the-pnacl-bitcode-abi
+diff --git a/src/SDLmain/dummy/SDL_dummy_main.c b/src/SDLmain/dummy/SDL_dummy_main.c
+index 85247ac..df175ed 100644
+--- a/src/SDLmain/dummy/SDL_dummy_main.c
++++ b/src/SDLmain/dummy/SDL_dummy_main.c
+@@ -10,7 +10,13 @@
+ int
+ main(int argc, char *argv[])
+ {
++#ifdef __SCE__
++    /* Sets up the folders of the program, and goes back to the home screen when it exits */
++    extern int SDL_RunApp_REAL(int argc, char *argv[], SDL_main_func mainFunction, void *reserved);
++    return SDL_RunApp_REAL(argc, argv, SDL_main, NULL);
++#else
+     return (SDL_main(argc, argv));
++#endif
+ }
+ #else
+ /* Nothing to do on this platform */
+diff --git a/src/dynapi/SDL_dynapi.h b/src/dynapi/SDL_dynapi.h
+index 721488c..db32649 100644
+--- a/src/dynapi/SDL_dynapi.h
++++ b/src/dynapi/SDL_dynapi.h
+@@ -67,6 +67,8 @@
+ #define SDL_DYNAMIC_API 0 /* The N-Gage doesn't support dynamic linking either */
+ #elif defined(SDL_PLATFORM_3DS)
+ #define SDL_DYNAMIC_API 0 /* devkitARM doesn't support dynamic linking */
++#elif defined(__SCE__)
++#define SDL_DYNAMIC_API 0 /* a static library on the PS4 and PS5 */
+ #elif defined(DYNAPI_NEEDS_DLOPEN) && !defined(HAVE_DLOPEN)
+ #define SDL_DYNAMIC_API 0 /* we need dlopen(), but don't have it.... */
+ #endif
+diff --git a/src/sdl2_compat.c b/src/sdl2_compat.c
+index b185240..bd8e4d1 100644
+--- a/src/sdl2_compat.c
++++ b/src/sdl2_compat.c
+@@ -444,6 +444,13 @@ static char loaderror[256];
+ 
+         return false; /* didn't find it anywhere reasonable. :( */
+     }
++#elif defined(__SCE__)
++    /* SDL3 is linked in, and its functions have a second name, which does not clash with SDL2's */
++    #define SDL3_SYM(rc,fn,params,args,ret) extern rc SDLCALL SDL_##fn##_REAL params;
++    #include "sdl3_syms.h"
++    static bool Loaded_SDL3 = false;
++    #define LoadSDL3Library() (Loaded_SDL3 = true)
++    #define CloseSDL3Library() { Loaded_SDL3 = false; }
+ #elif defined(SDL_PLATFORM_UNIX)
+     #include <dlfcn.h>
+     #include <SDL3/SDL_dlopennote.h>
+@@ -477,6 +484,7 @@ static char loaderror[256];
+ #endif
+ 
+ 
++#ifndef __SCE__
+ static void *
+ LoadSDL3Symbol(const char *fn, bool *okay)
+ {
+@@ -491,6 +499,7 @@ LoadSDL3Symbol(const char *fn, bool *okay)
+     }
+     return retval;
+ }
++#endif
+ 
+ static void
+ UnloadSDL3(void)
+@@ -1067,7 +1076,11 @@ LoadSDL3(void)
+             SDL2COMPAT_stpcpy(loaderror, "Failed loading SDL3 library.");
+         } else {
+             /* Load SDL_GetVersion() alone first to allow us to check and log the required SDL3 version */
++#ifdef __SCE__
++            SDL3_GetVersion = SDL_GetVersion_REAL;
++#else
+             SDL3_GetVersion = (SDL3_GetVersion_t) LoadSDL3Symbol("SDL_GetVersion", &okay);
++#endif
+             if (okay) {
+                 char sdl3verstr[16];
+                 char sdl3reqverstr[16];
+@@ -1125,7 +1138,11 @@ LoadSDL3(void)
+                     SDL2Compat_SetEnvAtStartup("SDL2_COMPAT", "1");
+                 }
+             }
++#ifdef __SCE__
++            #define SDL3_SYM(rc,fn,params,args,ret) SDL3_##fn = SDL_##fn##_REAL;
++#else
+             #define SDL3_SYM(rc,fn,params,args,ret) SDL3_##fn = (SDL3_##fn##_t) LoadSDL3Symbol("SDL_" #fn, &okay);
++#endif
+             #include "sdl3_syms.h"
+             if (!okay) {
+                 UnloadSDL3();

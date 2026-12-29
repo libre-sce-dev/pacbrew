@@ -1,25 +1,25 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
-Date: Thu, 17 Dec 2026 20:05:30 +0100
+Date: Tue, 29 Dec 2026 01:19:01 +0100
 Subject: [PATCH 3/4] ps4, ps5: a joystick driver for the DualShock 4 and
  DualSense
 
 ---
  src/joystick/sce/SDL_scejoystick.c | 587 +++++++++++++++++++++++++++++
- src/joystick/sce/SDL_scejoystick.h | 153 ++++++++
- 2 files changed, 740 insertions(+)
+ src/joystick/sce/SDL_scejoystick.h | 151 ++++++++
+ 2 files changed, 738 insertions(+)
  create mode 100644 src/joystick/sce/SDL_scejoystick.c
  create mode 100644 src/joystick/sce/SDL_scejoystick.h
 
 diff --git a/src/joystick/sce/SDL_scejoystick.c b/src/joystick/sce/SDL_scejoystick.c
 new file mode 100644
-index 0000000000..ac001652b3
+index 0000000..be3ace3
 --- /dev/null
 +++ b/src/joystick/sce/SDL_scejoystick.c
 @@ -0,0 +1,587 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -37,13 +37,12 @@ index 0000000000..ac001652b3
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifdef SDL_JOYSTICK_SCE
 +
 +/* The controller of each logged in user, with the buttons and axes laid out as in the HIDAPI driver */
 +
-+#include "SDL_events.h"
 +#include "../SDL_sysjoystick.h"
 +#include "../SDL_joystick_c.h"
 +#include "../usb_ids.h"
@@ -56,7 +55,7 @@ index 0000000000..ac001652b3
 +
 +#define SCE_JOYSTICK_NAME SCE_NAME " Controller"
 +
-+#ifdef __PS5__
++#ifdef SDL_PLATFORM_PS5
 +#define SCE_JOYSTICK_PRODUCT USB_PRODUCT_SONY_DS5
 +#else
 +#define SCE_JOYSTICK_PRODUCT USB_PRODUCT_SONY_DS4_SLIM
@@ -98,17 +97,17 @@ index 0000000000..ac001652b3
 +typedef struct SCE_PadContext
 +{
 +    int user_id;                /* SCE_USER_ID_INVALID when nobody is there */
-+    SDL_JoystickID instance_id;
++    SDL_JoystickID instance_id; /* 0 when nobody is there */
 +    char name[64];
 +    int handle;                 /* -1 when the joystick is not open */
-+    SDL_bool sensors_enabled;
++    bool sensors_enabled;
 +    float touch_width;
 +    float touch_height;
 +    SCE_PadData pad;
 +} SCE_PadContext;
 +
 +static SCE_PadContext sce_pads[SCE_MAX_LOGIN_USERS];
-+static SDL_JoystickGUID sce_guid;
++static SDL_GUID sce_guid;
 +
 +/* 0 .. 255 -> -32768 .. 32767, as the HIDAPI driver does */
 +static Sint16 SCE_AxisValue(Uint8 value)
@@ -151,12 +150,12 @@ index 0000000000..ac001652b3
 +        scePadSetVibration(ctx->handle, &stop);
 +        scePadResetLightBar(ctx->handle);
 +        if (ctx->sensors_enabled) {
-+            scePadSetMotionSensorState(ctx->handle, SDL_FALSE);
++            scePadSetMotionSensorState(ctx->handle, false);
 +        }
 +        scePadClose(ctx->handle);
 +        ctx->handle = -1;
 +    }
-+    ctx->sensors_enabled = SDL_FALSE;
++    ctx->sensors_enabled = false;
 +}
 +
 +static void SCE_JoystickDetect(void)
@@ -180,13 +179,13 @@ index 0000000000..ac001652b3
 +            SCE_ClosePad(ctx);
 +            ctx->user_id = SCE_USER_ID_INVALID;
 +            SDL_PrivateJoystickRemoved(ctx->instance_id);
-+            ctx->instance_id = -1;
++            ctx->instance_id = 0;
 +        }
 +
 +        /* Someone logged in to it. */
 +        if (users.user_id[i] != SCE_USER_ID_INVALID) {
 +            ctx->user_id = users.user_id[i];
-+            ctx->instance_id = SDL_GetNextJoystickInstanceID();
++            ctx->instance_id = SDL_GetNextObjectID();
 +            if (sceUserServiceGetUserName(ctx->user_id, ctx->name, sizeof(ctx->name)) != 0 ||
 +                !ctx->name[0]) {
 +                SDL_snprintf(ctx->name, sizeof(ctx->name), "%s %d", SCE_JOYSTICK_NAME, i + 1);
@@ -196,27 +195,27 @@ index 0000000000..ac001652b3
 +    }
 +}
 +
-+static int SCE_JoystickInit(void)
++static bool SCE_JoystickInit(void)
 +{
 +    int i;
 +
 +    for (i = 0; i < SCE_MAX_LOGIN_USERS; i++) {
 +        SDL_zero(sce_pads[i]);
 +        sce_pads[i].user_id = SCE_USER_ID_INVALID;
-+        sce_pads[i].instance_id = -1;
++        sce_pads[i].instance_id = 0;
 +        sce_pads[i].handle = -1;
 +    }
 +
 +    sce_guid = SDL_CreateJoystickGUID(SDL_HARDWARE_BUS_USB, USB_VENDOR_SONY, SCE_JOYSTICK_PRODUCT, 0,
 +                                      NULL, SCE_JOYSTICK_NAME, 0, 0);
 +
-+    if (SCE_InitPad() < 0) {
-+        return -1;
++    if (!SCE_InitPad()) {
++        return false;
 +    }
 +
 +    SCE_JoystickDetect();
 +
-+    return 0;
++    return true;
 +}
 +
 +static int SCE_JoystickGetCount(void)
@@ -230,6 +229,11 @@ index 0000000000..ac001652b3
 +        }
 +    }
 +    return count;
++}
++
++static bool SCE_JoystickIsDevicePresent(Uint16 vendor_id, Uint16 product_id, Uint16 version, const char *name)
++{
++    return false; /* no other driver sees the controllers */
 +}
 +
 +static const char *SCE_JoystickGetDeviceName(int device_index)
@@ -260,7 +264,7 @@ index 0000000000..ac001652b3
 +{
 +}
 +
-+static SDL_JoystickGUID SCE_JoystickGetDeviceGUID(int device_index)
++static SDL_GUID SCE_JoystickGetDeviceGUID(int device_index)
 +{
 +    return sce_guid;
 +}
@@ -269,10 +273,10 @@ index 0000000000..ac001652b3
 +{
 +    SCE_PadContext *ctx = SCE_GetPadForDeviceIndex(device_index);
 +
-+    return ctx ? ctx->instance_id : -1;
++    return ctx ? ctx->instance_id : 0;
 +}
 +
-+static int SCE_JoystickOpen(SDL_Joystick *joystick, int device_index)
++static bool SCE_JoystickOpen(SDL_Joystick *joystick, int device_index)
 +{
 +    SCE_PadContext *ctx = SCE_GetPadForDeviceIndex(device_index);
 +    union
@@ -280,6 +284,7 @@ index 0000000000..ac001652b3
 +        SCE_PadControllerInformation info;
 +        Uint8 space[256]; /* the PS5 may write more */
 +    } u;
++    SDL_PropertiesID props;
 +    int handle;
 +
 +    if (!ctx) {
@@ -294,12 +299,12 @@ index 0000000000..ac001652b3
 +        return SDL_SetError("scePadOpen: 0x%08x", (unsigned)handle);
 +    }
 +
-+#ifdef __PS5__
++#ifdef SDL_PLATFORM_PS5
 +    scePadSetVibrationMode(handle, 2); /* as the DualShock 4 vibrates */
 +#endif
 +
 +    ctx->handle = handle;
-+    ctx->sensors_enabled = SDL_FALSE;
++    ctx->sensors_enabled = false;
 +    SDL_zero(ctx->pad);
 +
 +    ctx->touch_width = SCE_PAD_TOUCHPAD_WIDTH;
@@ -312,20 +317,22 @@ index 0000000000..ac001652b3
 +    }
 +
 +    joystick->hwdata = (struct joystick_hwdata *)ctx;
-+    joystick->instance_id = ctx->instance_id;
 +    joystick->nbuttons = SDL_arraysize(sce_button_map);
 +    joystick->naxes = SCE_AXIS_MAX;
 +    joystick->nhats = 1;
-+    joystick->epowerlevel = SDL_JOYSTICK_POWER_UNKNOWN;
 +
 +    SDL_PrivateJoystickAddTouchpad(joystick, SCE_PAD_MAX_TOUCH_NUM);
 +    SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_GYRO, 0.0f);
 +    SDL_PrivateJoystickAddSensor(joystick, SDL_SENSOR_ACCEL, 0.0f);
 +
-+    return 0;
++    props = SDL_GetJoystickProperties(joystick);
++    SDL_SetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_RGB_LED_BOOLEAN, true);
++    SDL_SetBooleanProperty(props, SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
++
++    return true;
 +}
 +
-+static int SCE_JoystickRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
++static bool SCE_JoystickRumble(SDL_Joystick *joystick, Uint16 low_frequency_rumble, Uint16 high_frequency_rumble)
 +{
 +    SCE_PadContext *ctx = SCE_GetPadForJoystick(joystick);
 +    SCE_PadVibration vibration;
@@ -343,20 +350,15 @@ index 0000000000..ac001652b3
 +    if (err != 0) {
 +        return SDL_SetError("scePadSetVibration: 0x%08x", (unsigned)err);
 +    }
-+    return 0;
++    return true;
 +}
 +
-+static int SCE_JoystickRumbleTriggers(SDL_Joystick *joystick, Uint16 left_rumble, Uint16 right_rumble)
++static bool SCE_JoystickRumbleTriggers(SDL_Joystick *joystick, Uint16 left_rumble, Uint16 right_rumble)
 +{
 +    return SDL_Unsupported();
 +}
 +
-+static Uint32 SCE_JoystickGetCapabilities(SDL_Joystick *joystick)
-+{
-+    return SDL_JOYCAP_LED | SDL_JOYCAP_RUMBLE;
-+}
-+
-+static int SCE_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, Uint8 blue)
++static bool SCE_JoystickSetLED(SDL_Joystick *joystick, Uint8 red, Uint8 green, Uint8 blue)
 +{
 +    SCE_PadContext *ctx = SCE_GetPadForJoystick(joystick);
 +    SCE_PadColor color;
@@ -375,15 +377,15 @@ index 0000000000..ac001652b3
 +    if (err != 0) {
 +        return SDL_SetError("scePadSetLightBar: 0x%08x", (unsigned)err);
 +    }
-+    return 0;
++    return true;
 +}
 +
-+static int SCE_JoystickSendEffect(SDL_Joystick *joystick, const void *data, int size)
++static bool SCE_JoystickSendEffect(SDL_Joystick *joystick, const void *data, int size)
 +{
 +    return SDL_Unsupported();
 +}
 +
-+static int SCE_JoystickSetSensorsEnabled(SDL_Joystick *joystick, SDL_bool enabled)
++static bool SCE_JoystickSetSensorsEnabled(SDL_Joystick *joystick, bool enabled)
 +{
 +    SCE_PadContext *ctx = SCE_GetPadForJoystick(joystick);
 +    int err;
@@ -397,10 +399,10 @@ index 0000000000..ac001652b3
 +        return SDL_SetError("scePadSetMotionSensorState: 0x%08x", (unsigned)err);
 +    }
 +    ctx->sensors_enabled = enabled;
-+    return 0;
++    return true;
 +}
 +
-+static void SCE_UpdateTouchpad(SDL_Joystick *joystick, SCE_PadContext *ctx, const SCE_PadData *pad)
++static void SCE_UpdateTouchpad(Uint64 timestamp, SDL_Joystick *joystick, SCE_PadContext *ctx, const SCE_PadData *pad)
 +{
 +    const SCE_PadTouchData *touch = &pad->touchData;
 +    int i;
@@ -410,16 +412,16 @@ index 0000000000..ac001652b3
 +            float x = touch->touch[i].x / ctx->touch_width;
 +            float y = touch->touch[i].y / ctx->touch_height;
 +
-+            SDL_PrivateJoystickTouchpad(joystick, 0, i, SDL_PRESSED,
-+                                        SDL_clamp(x, 0.0f, 1.0f),
-+                                        SDL_clamp(y, 0.0f, 1.0f), 1.0f);
++            SDL_SendJoystickTouchpad(timestamp, joystick, 0, i, true,
++                                     SDL_clamp(x, 0.0f, 1.0f),
++                                     SDL_clamp(y, 0.0f, 1.0f), 1.0f);
 +        } else {
-+            SDL_PrivateJoystickTouchpad(joystick, 0, i, SDL_RELEASED, 0.0f, 0.0f, 0.0f);
++            SDL_SendJoystickTouchpad(timestamp, joystick, 0, i, false, 0.0f, 0.0f, 0.0f);
 +        }
 +    }
 +}
 +
-+static void SCE_UpdateSensors(SDL_Joystick *joystick, const SCE_PadData *pad)
++static void SCE_UpdateSensors(Uint64 timestamp, SDL_Joystick *joystick, const SCE_PadData *pad)
 +{
 +    float data[3];
 +
@@ -427,17 +429,18 @@ index 0000000000..ac001652b3
 +    data[0] = pad->angularVelocity.x;
 +    data[1] = pad->angularVelocity.y;
 +    data[2] = pad->angularVelocity.z;
-+    SDL_PrivateJoystickSensor(joystick, SDL_SENSOR_GYRO, pad->timestamp, data, 3);
++    SDL_SendJoystickSensor(timestamp, joystick, SDL_SENSOR_GYRO, SDL_US_TO_NS(pad->timestamp), data, 3);
 +
 +    data[0] = pad->acceleration.x * SDL_STANDARD_GRAVITY;
 +    data[1] = pad->acceleration.y * SDL_STANDARD_GRAVITY;
 +    data[2] = pad->acceleration.z * SDL_STANDARD_GRAVITY;
-+    SDL_PrivateJoystickSensor(joystick, SDL_SENSOR_ACCEL, pad->timestamp, data, 3);
++    SDL_SendJoystickSensor(timestamp, joystick, SDL_SENSOR_ACCEL, SDL_US_TO_NS(pad->timestamp), data, 3);
 +}
 +
 +static void SCE_JoystickUpdate(SDL_Joystick *joystick)
 +{
 +    SCE_PadContext *ctx = SCE_GetPadForJoystick(joystick);
++    const Uint64 timestamp = SDL_GetTicksNS();
 +    SCE_PadData pad;
 +    Uint32 changed;
 +    Uint8 hat = SDL_HAT_CENTERED;
@@ -457,7 +460,7 @@ index 0000000000..ac001652b3
 +        if (ctx->pad.connected) {
 +            SDL_PrivateJoystickForceRecentering(joystick);
 +            for (i = 0; i < SCE_PAD_MAX_TOUCH_NUM; i++) {
-+                SDL_PrivateJoystickTouchpad(joystick, 0, i, SDL_RELEASED, 0.0f, 0.0f, 0.0f);
++                SDL_SendJoystickTouchpad(timestamp, joystick, 0, i, false, 0.0f, 0.0f, 0.0f);
 +            }
 +            SDL_zero(ctx->pad);
 +        }
@@ -465,30 +468,29 @@ index 0000000000..ac001652b3
 +    }
 +
 +    if (pad.leftStick.x != ctx->pad.leftStick.x || !ctx->pad.connected) {
-+        SDL_PrivateJoystickAxis(joystick, SCE_AXIS_LEFTX, SCE_AxisValue(pad.leftStick.x));
++        SDL_SendJoystickAxis(timestamp, joystick, SCE_AXIS_LEFTX, SCE_AxisValue(pad.leftStick.x));
 +    }
 +    if (pad.leftStick.y != ctx->pad.leftStick.y || !ctx->pad.connected) {
-+        SDL_PrivateJoystickAxis(joystick, SCE_AXIS_LEFTY, SCE_AxisValue(pad.leftStick.y));
++        SDL_SendJoystickAxis(timestamp, joystick, SCE_AXIS_LEFTY, SCE_AxisValue(pad.leftStick.y));
 +    }
 +    if (pad.rightStick.x != ctx->pad.rightStick.x || !ctx->pad.connected) {
-+        SDL_PrivateJoystickAxis(joystick, SCE_AXIS_RIGHTX, SCE_AxisValue(pad.rightStick.x));
++        SDL_SendJoystickAxis(timestamp, joystick, SCE_AXIS_RIGHTX, SCE_AxisValue(pad.rightStick.x));
 +    }
 +    if (pad.rightStick.y != ctx->pad.rightStick.y || !ctx->pad.connected) {
-+        SDL_PrivateJoystickAxis(joystick, SCE_AXIS_RIGHTY, SCE_AxisValue(pad.rightStick.y));
++        SDL_SendJoystickAxis(timestamp, joystick, SCE_AXIS_RIGHTY, SCE_AxisValue(pad.rightStick.y));
 +    }
 +    if (pad.analogButtons.l2 != ctx->pad.analogButtons.l2 || !ctx->pad.connected) {
-+        SDL_PrivateJoystickAxis(joystick, SCE_AXIS_LEFT_TRIGGER, SCE_AxisValue(pad.analogButtons.l2));
++        SDL_SendJoystickAxis(timestamp, joystick, SCE_AXIS_LEFT_TRIGGER, SCE_AxisValue(pad.analogButtons.l2));
 +    }
 +    if (pad.analogButtons.r2 != ctx->pad.analogButtons.r2 || !ctx->pad.connected) {
-+        SDL_PrivateJoystickAxis(joystick, SCE_AXIS_RIGHT_TRIGGER, SCE_AxisValue(pad.analogButtons.r2));
++        SDL_SendJoystickAxis(timestamp, joystick, SCE_AXIS_RIGHT_TRIGGER, SCE_AxisValue(pad.analogButtons.r2));
 +    }
 +
 +    changed = pad.buttons ^ ctx->pad.buttons;
 +    if (changed) {
 +        for (i = 0; i < (int)SDL_arraysize(sce_button_map); i++) {
 +            if (sce_button_map[i] && (changed & sce_button_map[i])) {
-+                SDL_PrivateJoystickButton(joystick, (Uint8)i,
-+                                          (pad.buttons & sce_button_map[i]) ? SDL_PRESSED : SDL_RELEASED);
++                SDL_SendJoystickButton(timestamp, joystick, (Uint8)i, (pad.buttons & sce_button_map[i]) != 0);
 +            }
 +        }
 +
@@ -504,13 +506,13 @@ index 0000000000..ac001652b3
 +        if (pad.buttons & SCE_PAD_BUTTON_RIGHT) {
 +            hat |= SDL_HAT_RIGHT;
 +        }
-+        SDL_PrivateJoystickHat(joystick, 0, hat);
++        SDL_SendJoystickHat(timestamp, joystick, 0, hat);
 +    }
 +
-+    SCE_UpdateTouchpad(joystick, ctx, &pad);
++    SCE_UpdateTouchpad(timestamp, joystick, ctx, &pad);
 +
 +    if (ctx->sensors_enabled) {
-+        SCE_UpdateSensors(joystick, &pad);
++        SCE_UpdateSensors(timestamp, joystick, &pad);
 +    }
 +
 +    SDL_memcpy(&ctx->pad, &pad, sizeof(pad));
@@ -533,14 +535,14 @@ index 0000000000..ac001652b3
 +    for (i = 0; i < SCE_MAX_LOGIN_USERS; i++) {
 +        SCE_ClosePad(&sce_pads[i]);
 +        sce_pads[i].user_id = SCE_USER_ID_INVALID;
-+        sce_pads[i].instance_id = -1;
++        sce_pads[i].instance_id = 0;
 +    }
 +}
 +
-+static SDL_bool SCE_JoystickGetGamepadMapping(int device_index, SDL_GamepadMapping *out)
++static bool SCE_JoystickGetGamepadMapping(int device_index, SDL_GamepadMapping *out)
 +{
 +    if (!SCE_GetPadForDeviceIndex(device_index)) {
-+        return SDL_FALSE;
++        return false;
 +    }
 +
 +#define SCE_MAP_BUTTON(binding, index) \
@@ -550,19 +552,19 @@ index 0000000000..ac001652b3
 +    out->binding.kind = EMappingKind_Axis; \
 +    out->binding.target = index
 +
-+    SCE_MAP_BUTTON(a, SDL_CONTROLLER_BUTTON_A);
-+    SCE_MAP_BUTTON(b, SDL_CONTROLLER_BUTTON_B);
-+    SCE_MAP_BUTTON(x, SDL_CONTROLLER_BUTTON_X);
-+    SCE_MAP_BUTTON(y, SDL_CONTROLLER_BUTTON_Y);
-+    SCE_MAP_BUTTON(start, SDL_CONTROLLER_BUTTON_START);
-+    SCE_MAP_BUTTON(leftstick, SDL_CONTROLLER_BUTTON_LEFTSTICK);
-+    SCE_MAP_BUTTON(rightstick, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
-+    SCE_MAP_BUTTON(leftshoulder, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-+    SCE_MAP_BUTTON(rightshoulder, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-+    SCE_MAP_BUTTON(dpup, SDL_CONTROLLER_BUTTON_DPAD_UP);
-+    SCE_MAP_BUTTON(dpdown, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-+    SCE_MAP_BUTTON(dpleft, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
-+    SCE_MAP_BUTTON(dpright, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
++    SCE_MAP_BUTTON(a, SDL_GAMEPAD_BUTTON_SOUTH);
++    SCE_MAP_BUTTON(b, SDL_GAMEPAD_BUTTON_EAST);
++    SCE_MAP_BUTTON(x, SDL_GAMEPAD_BUTTON_WEST);
++    SCE_MAP_BUTTON(y, SDL_GAMEPAD_BUTTON_NORTH);
++    SCE_MAP_BUTTON(start, SDL_GAMEPAD_BUTTON_START);
++    SCE_MAP_BUTTON(leftstick, SDL_GAMEPAD_BUTTON_LEFT_STICK);
++    SCE_MAP_BUTTON(rightstick, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
++    SCE_MAP_BUTTON(leftshoulder, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
++    SCE_MAP_BUTTON(rightshoulder, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
++    SCE_MAP_BUTTON(dpup, SDL_GAMEPAD_BUTTON_DPAD_UP);
++    SCE_MAP_BUTTON(dpdown, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
++    SCE_MAP_BUTTON(dpleft, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
++    SCE_MAP_BUTTON(dpright, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
 +    SCE_MAP_BUTTON(touchpad, SCE_BUTTON_TOUCHPAD);
 +    SCE_MAP_AXIS(leftx, SCE_AXIS_LEFTX);
 +    SCE_MAP_AXIS(lefty, SCE_AXIS_LEFTY);
@@ -574,13 +576,14 @@ index 0000000000..ac001652b3
 +#undef SCE_MAP_BUTTON
 +#undef SCE_MAP_AXIS
 +
-+    return SDL_TRUE;
++    return true;
 +}
 +
 +SDL_JoystickDriver SDL_SCE_JoystickDriver = {
 +    SCE_JoystickInit,
 +    SCE_JoystickGetCount,
 +    SCE_JoystickDetect,
++    SCE_JoystickIsDevicePresent,
 +    SCE_JoystickGetDeviceName,
 +    SCE_JoystickGetDevicePath,
 +    SCE_JoystickGetDeviceSteamVirtualGamepadSlot,
@@ -591,7 +594,6 @@ index 0000000000..ac001652b3
 +    SCE_JoystickOpen,
 +    SCE_JoystickRumble,
 +    SCE_JoystickRumbleTriggers,
-+    SCE_JoystickGetCapabilities,
 +    SCE_JoystickSetLED,
 +    SCE_JoystickSendEffect,
 +    SCE_JoystickSetSensorsEnabled,
@@ -602,17 +604,15 @@ index 0000000000..ac001652b3
 +};
 +
 +#endif /* SDL_JOYSTICK_SCE */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/joystick/sce/SDL_scejoystick.h b/src/joystick/sce/SDL_scejoystick.h
 new file mode 100644
-index 0000000000..43e574ac0b
+index 0000000..d575eeb
 --- /dev/null
 +++ b/src/joystick/sce/SDL_scejoystick.h
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,151 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -630,7 +630,7 @@ index 0000000000..43e574ac0b
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifndef SDL_scejoystick_h_
 +#define SDL_scejoystick_h_
@@ -663,7 +663,7 @@ index 0000000000..43e574ac0b
 +
 +/* The size of the touch pad, when the controller does not say */
 +#define SCE_PAD_TOUCHPAD_WIDTH 1920
-+#ifdef __PS5__
++#ifdef SDL_PLATFORM_PS5
 +#define SCE_PAD_TOUCHPAD_HEIGHT 1080
 +#else
 +#define SCE_PAD_TOUCHPAD_HEIGHT 943
@@ -758,8 +758,6 @@ index 0000000000..43e574ac0b
 +extern int scePadResetLightBar(int handle);
 +extern int scePadSetVibration(int handle, const SCE_PadVibration *vibration);
 +extern int scePadSetVibrationMode(int handle, int mode); /* PS5 only */
-+extern int scePadSetMotionSensorState(int handle, SDL_bool enable);
++extern int scePadSetMotionSensorState(int handle, bool enable);
 +
 +#endif /* SDL_scejoystick_h_ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */

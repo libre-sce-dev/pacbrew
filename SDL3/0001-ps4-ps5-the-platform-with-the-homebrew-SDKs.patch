@@ -1,144 +1,127 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
-Date: Thu, 17 Dec 2026 20:05:30 +0100
+Date: Tue, 29 Dec 2026 01:19:01 +0100
 Subject: [PATCH 1/4] ps4, ps5: the platform, with the homebrew SDKs
 
 ---
- CMakeLists.txt                         |  97 ++++++++++++++-
- docs/README-sce.md                     |  38 ++++++
- include/SDL_config.h.cmake             |   4 +
- include/SDL_hints.h                    |   3 +
- include/SDL_main.h                     |   4 +
- include/SDL_platform.h                 |   8 ++
- src/SDL.c                              |   6 +-
- src/audio/SDL_audio.c                  |   3 +
- src/audio/SDL_sysaudio.h               |   1 +
- src/core/sce/SDL_sce.c                 |  76 ++++++++++++
- src/core/sce/SDL_sce.h                 |  65 ++++++++++
- src/dynapi/SDL_dynapi.h                |   2 +
- src/filesystem/sce/SDL_sysfilesystem.c | 145 ++++++++++++++++++++++
- src/joystick/SDL_joystick.c            |   3 +
- src/joystick/SDL_sysjoystick.h         |   1 +
- src/locale/sce/SDL_syslocale.c         |  77 ++++++++++++
- src/main/sce/SDL_sce_main.c            | 162 +++++++++++++++++++++++++
- src/misc/sce/SDL_sysurl.c              |  43 +++++++
- src/video/SDL_egl.c                    |   8 ++
- src/video/SDL_sysvideo.h               |   1 +
- src/video/SDL_video.c                  |   3 +
- 21 files changed, 746 insertions(+), 4 deletions(-)
+ CMakeLists.txt                                |  98 ++++++++++-
+ cmake/macros.cmake                            |   2 +-
+ docs/README-sce.md                            |  40 +++++
+ include/SDL3/SDL_hints.h                      |   3 +
+ include/SDL3/SDL_main.h                       |   4 +
+ include/SDL3/SDL_platform_defines.h           |  12 ++
+ include/build_config/SDL_build_config.h.cmake |   4 +
+ src/SDL.c                                     |   4 +
+ src/SDL_internal.h                            |  11 ++
+ src/audio/SDL_audio.c                         |   3 +
+ src/audio/SDL_sysaudio.h                      |   1 +
+ src/core/sce/SDL_sce.c                        |  72 ++++++++
+ src/core/sce/SDL_sce.h                        |  63 +++++++
+ src/filesystem/sce/SDL_sysfilesystem.c        | 148 +++++++++++++++++
+ src/joystick/SDL_joystick.c                   |   3 +
+ src/joystick/SDL_sysjoystick.h                |   1 +
+ src/locale/sce/SDL_syslocale.c                |  76 +++++++++
+ src/main/SDL_runapp.c                         |   2 +
+ src/main/sce/SDL_sysmain_runapp.c             | 155 ++++++++++++++++++
+ src/misc/sce/SDL_sysurl.c                     |  43 +++++
+ src/video/SDL_egl.c                           |   8 +
+ src/video/SDL_sysvideo.h                      |   1 +
+ src/video/SDL_video.c                         |   3 +
+ 23 files changed, 752 insertions(+), 5 deletions(-)
  create mode 100644 docs/README-sce.md
  create mode 100644 src/core/sce/SDL_sce.c
  create mode 100644 src/core/sce/SDL_sce.h
  create mode 100644 src/filesystem/sce/SDL_sysfilesystem.c
  create mode 100644 src/locale/sce/SDL_syslocale.c
- create mode 100644 src/main/sce/SDL_sce_main.c
+ create mode 100644 src/main/sce/SDL_sysmain_runapp.c
  create mode 100644 src/misc/sce/SDL_sysurl.c
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index e45b53e209..b09b58ded3 100644
+index 90b368d..84e0d0a 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -163,7 +163,7 @@ endif()
+@@ -129,7 +129,7 @@ list(APPEND CMAKE_REQUIRED_LINK_OPTIONS ${SDL_CHECK_REQUIRED_LINK_OPTIONS})
  SDL_DetectCMakePlatform()
  
- # Don't mistake osx for unix
+ # Don't mistake macOS for unix
 -if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS)
 +if(UNIX AND NOT ANDROID AND NOT APPLE AND NOT RISCOS AND NOT ORBIS AND NOT PROSPERO)
    set(UNIX_SYS ON)
  else()
    set(UNIX_SYS OFF)
-@@ -188,7 +188,7 @@ else()
-   set(SDL_PTHREADS_ENABLED_BY_DEFAULT OFF)
+@@ -154,7 +154,7 @@ else()
+   set(SDL_PTHREADS_DEFAULT OFF)
  endif()
  
 -if(UNIX_SYS OR ANDROID)
 +if(UNIX_SYS OR ANDROID OR ORBIS OR PROSPERO)
-   set(SDL_CLOCK_GETTIME_ENABLED_BY_DEFAULT ON)
+   set(SDL_CLOCK_GETTIME_DEFAULT ON)
  else()
-   set(SDL_CLOCK_GETTIME_ENABLED_BY_DEFAULT OFF)
-@@ -363,6 +363,10 @@ if(VITA OR PSP OR PS2 OR N3DS)
-   set(SDL_LOADSO_ENABLED_BY_DEFAULT OFF)
+   set(SDL_CLOCK_GETTIME_DEFAULT OFF)
+@@ -207,7 +207,7 @@ if(EMSCRIPTEN)
+   set(SDL_SHARED_AVAILABLE OFF)
+ endif()
+ 
+-if(VITA OR PSP OR PS2 OR N3DS OR RISCOS OR NGAGE)
++if(VITA OR PSP OR PS2 OR N3DS OR RISCOS OR NGAGE OR ORBIS OR PROSPERO)
+   set(SDL_SHARED_AVAILABLE OFF)
+ endif()
+ 
+@@ -411,6 +411,11 @@ if(VITA)
+   set_option(VIDEO_VITA_PVR  "Build with PSVita PVR gles/gles2 support" OFF)
  endif()
  
 +if(ORBIS OR PROSPERO)
-+  set(SDL_SHARED_ENABLED_BY_DEFAULT OFF)
++  set(SDL_DIALOG           OFF)
++  set(SDL_HIDAPI           OFF)
 +endif()
 +
- set(SDL_X11_XRANDR_DEFAULT ON)
- if(SOLARIS)
-   set(SDL_X11_XRANDR_DEFAULT OFF)
-@@ -484,7 +488,7 @@ set_option(SDL_WASAPI              "Use the Windows WASAPI audio driver" ${WINDO
- set_option(SDL_RENDER_D3D          "Enable the Direct3D render driver" ${WINDOWS})
- set_option(SDL_RENDER_METAL        "Enable the Metal render driver" ${APPLE})
- set_option(SDL_VIVANTE             "Use Vivante EGL video driver" ${UNIX_SYS})
--dep_option(SDL_VULKAN              "Enable Vulkan support" ON "ANDROID OR APPLE OR LINUX OR WINDOWS" OFF)
-+dep_option(SDL_VULKAN              "Enable Vulkan support" ON "ANDROID OR APPLE OR LINUX OR WINDOWS OR ORBIS OR PROSPERO" OFF)
- set_option(SDL_METAL               "Enable Metal support" ${APPLE})
- set_option(SDL_KMSDRM              "Use KMS DRM video driver" ${UNIX_SYS})
- dep_option(SDL_KMSDRM_SHARED       "Dynamically load KMS DRM support" ON "SDL_KMSDRM" OFF)
-@@ -1468,6 +1472,88 @@ elseif(EMSCRIPTEN)
+ if (NGAGE)
+   set(SDL_GPU              OFF)
+   set(SDL_CAMERA           OFF)
+@@ -1771,6 +1776,91 @@ elseif(EMSCRIPTEN)
    CheckPTHREAD()
    CheckLibUnwind()
  
 +elseif(ORBIS OR PROSPERO)
-+  if(NOT SDL_LOADSO)
-+    message(FATAL_ERROR "SDL_LOADSO is required on the PS4 and PS5")
-+  endif()
-+
-+  file(GLOB SCE_CORE_SOURCES ${SDL2_SOURCE_DIR}/src/core/sce/*.c)
-+  list(APPEND SOURCE_FILES ${SCE_CORE_SOURCES})
-+  file(GLOB SCE_MAIN_SOURCES ${SDL2_SOURCE_DIR}/src/main/sce/*.c)
-+  list(APPEND SDLMAIN_SOURCES ${SCE_MAIN_SOURCES})
-+  list(APPEND EXTRA_LIBS ScePad SceUserService SceSystemService SceAudioOut SceKeyboard SceImeDialog)
++  sdl_glob_sources(
++    "${SDL3_SOURCE_DIR}/src/core/sce/*.c"
++    "${SDL3_SOURCE_DIR}/src/core/sce/*.h"
++    "${SDL3_SOURCE_DIR}/src/core/unix/*.c"
++    "${SDL3_SOURCE_DIR}/src/core/unix/*.h"
++    "${SDL3_SOURCE_DIR}/src/main/sce/*.c"
++  )
++  sdl_link_dependency(sce LIBS ScePad SceUserService SceSystemService SceAudioOut SceKeyboard SceImeDialog)
 +  if(ORBIS)
-+    list(APPEND EXTRA_LIBS SceSysmodule SceAppContent)
-+  endif()
-+  if(NOT SDL2_DISABLE_SDL2MAIN)
-+    list(INSERT SDL_LIBS 0 "-lSDL2main")
++    sdl_link_dependency(orbis LIBS SceSysmodule SceAppContent)
 +  endif()
 +
 +  if(SDL_AUDIO)
 +    set(SDL_AUDIO_DRIVER_SCE 1)
-+    file(GLOB SCE_AUDIO_SOURCES ${SDL2_SOURCE_DIR}/src/audio/sce/*.c)
-+    list(APPEND SOURCE_FILES ${SCE_AUDIO_SOURCES})
++    sdl_glob_sources(
++      "${SDL3_SOURCE_DIR}/src/audio/sce/*.c"
++      "${SDL3_SOURCE_DIR}/src/audio/sce/*.h"
++    )
 +    set(HAVE_SDL_AUDIO TRUE)
 +  endif()
-+  if(SDL_FILESYSTEM)
-+    set(SDL_FILESYSTEM_SCE 1)
-+    file(GLOB SCE_FILESYSTEM_SOURCES ${SDL2_SOURCE_DIR}/src/filesystem/sce/*.c)
-+    list(APPEND SOURCE_FILES ${SCE_FILESYSTEM_SOURCES})
-+    set(HAVE_SDL_FILESYSTEM TRUE)
-+  endif()
++
 +  if(SDL_JOYSTICK)
 +    set(SDL_JOYSTICK_SCE 1)
-+    file(GLOB SCE_JOYSTICK_SOURCES ${SDL2_SOURCE_DIR}/src/joystick/sce/*.c)
-+    list(APPEND SOURCE_FILES ${SCE_JOYSTICK_SOURCES})
++    sdl_glob_sources(
++      "${SDL3_SOURCE_DIR}/src/joystick/sce/*.c"
++      "${SDL3_SOURCE_DIR}/src/joystick/sce/*.h"
++    )
 +    set(HAVE_SDL_JOYSTICK TRUE)
 +  endif()
-+  if(SDL_LOCALE)
-+    file(GLOB SCE_LOCALE_SOURCES ${SDL2_SOURCE_DIR}/src/locale/sce/*.c)
-+    list(APPEND SOURCE_FILES ${SCE_LOCALE_SOURCES})
-+    set(HAVE_SDL_LOCALE TRUE)
-+  endif()
-+  if(SDL_MISC)
-+    file(GLOB SCE_MISC_SOURCES ${SDL2_SOURCE_DIR}/src/misc/sce/*.c)
-+    list(APPEND SOURCE_FILES ${SCE_MISC_SOURCES})
-+    set(HAVE_SDL_MISC TRUE)
-+  endif()
-+  if(SDL_TIMERS)
-+    set(SDL_TIMER_UNIX 1)
-+    file(GLOB TIMER_SOURCES ${SDL2_SOURCE_DIR}/src/timer/unix/*.c)
-+    list(APPEND SOURCE_FILES ${TIMER_SOURCES})
-+    set(HAVE_SDL_TIMERS TRUE)
-+    if(SDL_CLOCK_GETTIME)
-+      set(HAVE_CLOCK_GETTIME 1)
-+    endif()
-+  endif()
++
 +  if(SDL_VIDEO)
 +    set(SDL_VIDEO_DRIVER_SCE 1)
-+    file(GLOB SCE_VIDEO_SOURCES ${SDL2_SOURCE_DIR}/src/video/sce/*.c)
-+    list(APPEND SOURCE_FILES ${SCE_VIDEO_SOURCES})
++    sdl_glob_sources(
++      "${SDL3_SOURCE_DIR}/src/video/sce/*.c"
++      "${SDL3_SOURCE_DIR}/src/video/sce/*.h"
++    )
 +    set(HAVE_SDL_VIDEO TRUE)
++
 +    # Mesa's libraries are loaded at run time
 +    if(SDL_OPENGL OR SDL_OPENGLES)
 +      set(SDL_VIDEO_OPENGL_EGL 1)
@@ -154,35 +137,68 @@ index e45b53e209..b09b58ded3 100644
 +      set(SDL_VIDEO_RENDER_OGL_ES2 1)
 +      set(HAVE_OPENGLES TRUE)
 +    endif()
-+    if(SDL_VULKAN)
-+      set(SDL_VIDEO_VULKAN 1)
-+      set(HAVE_VULKAN TRUE)
-+    endif()
++    CheckVulkan()
 +  endif()
 +
 +  CheckPTHREAD()
 +
- elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
-   if(SDL_AUDIO)
-     if(SYSV5 OR SOLARIS OR HPUX)
-@@ -3392,6 +3478,11 @@ if(NOT WINDOWS_STORE AND NOT SDL2_DISABLE_SDL2MAIN)
-   # Build SDLmain
-   add_library(SDL2main STATIC ${SDLMAIN_SOURCES})
-   add_dependencies(SDL2main sdl_headers_copy)
-+  if(ORBIS)
-+    target_link_libraries(SDL2main PUBLIC SceAppContent SceSystemService SceSysmodule)
-+  elseif(PROSPERO)
-+    target_link_libraries(SDL2main PUBLIC SceSystemService)
++  if(SDL_CLOCK_GETTIME)
++    set(HAVE_CLOCK_GETTIME 1)
 +  endif()
-   # alias target for in-tree builds
-   add_library(SDL2::SDL2main ALIAS SDL2main)
-   target_include_directories(SDL2main BEFORE
++
++  set(SDL_FILESYSTEM_SCE 1)
++  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/filesystem/sce/*.c")
++  set(HAVE_SDL_FILESYSTEM TRUE)
++
++  set(SDL_FSOPS_POSIX 1)
++  sdl_sources("${SDL3_SOURCE_DIR}/src/filesystem/posix/SDL_sysfsops.c")
++  set(HAVE_SDL_FSOPS TRUE)
++
++  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/locale/sce/*.c")
++  set(HAVE_SDL_LOCALE TRUE)
++
++  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/misc/sce/*.c")
++  set(HAVE_SDL_MISC TRUE)
++
++  set(SDL_TIME_UNIX 1)
++  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/time/unix/*.c")
++  set(HAVE_SDL_TIME TRUE)
++
++  set(SDL_TIMER_UNIX 1)
++  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/timer/unix/*.c")
++  set(HAVE_SDL_TIMERS TRUE)
++
+ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
+ 
+   set(SDL_DISABLE_DLOPEN_NOTES TRUE)
+@@ -3471,7 +3561,7 @@ if (SDL_DIALOG)
+     set(HAVE_SDL_DIALOG TRUE)
+   endif()
+ endif()
+-if(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
++if(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU AND NOT ORBIS AND NOT PROSPERO)
+   sdl_sources(${SDL3_SOURCE_DIR}/src/dialog/unix/SDL_zenitymessagebox.h)
+   sdl_sources(${SDL3_SOURCE_DIR}/src/dialog/unix/SDL_zenitymessagebox.c)
+ endif()
+diff --git a/cmake/macros.cmake b/cmake/macros.cmake
+index bd49d30..83a2db9 100644
+--- a/cmake/macros.cmake
++++ b/cmake/macros.cmake
+@@ -409,7 +409,7 @@ function(SDL_PrintSummary)
+     message(STATUS "")
+   endif()
+ 
+-  if(UNIX AND NOT (ANDROID OR APPLE OR EMSCRIPTEN OR HAIKU OR RISCOS))
++  if(UNIX AND NOT (ANDROID OR APPLE OR EMSCRIPTEN OR HAIKU OR RISCOS OR ORBIS OR PROSPERO))
+     if(NOT (HAVE_X11 OR HAVE_WAYLAND))
+       if(NOT SDL_UNIX_CONSOLE_BUILD)
+         message(FATAL_ERROR
 diff --git a/docs/README-sce.md b/docs/README-sce.md
 new file mode 100644
-index 0000000000..0fe8b7b820
+index 0000000..1702256
 --- /dev/null
 +++ b/docs/README-sce.md
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,40 @@
 +PS4 and PS5
 +===========
 +SDL port for the Sony PlayStation 4 and 5, built with the homebrew SDKs. The
@@ -197,166 +213,192 @@ index 0000000000..0fe8b7b820
 +   ${MAKE} -C build
 +   ${MAKE} -C build install DESTDIR="${SYSROOT}"
 +```
-+SDL is a static library; link it with the `--libs sdl2` of the SDK's pkg-config, which
-+adds SDL2main and the system libraries SDL calls.
++SDL is a static library; link it with the `--libs sdl3` of the SDK's pkg-config, which
++adds the system libraries SDL calls.
 +
 +Files
 +-----
-+SDL2main sets the XDG base directories, which `SDL_GetPrefPath()` uses. They
-+are in the title's download data, `/download0`, if the package has any: give
-+its size, in MiB, as `DOWNLOAD_DATA_SIZE` in the param.sfo of a PS4 package,
-+or as `downloadDataSize` in the param.json of a PS5 package. Without it, they
-+are in folders that the system may clean, or that all homebrew shares.
++Include `SDL3/SDL_main.h` in the file with `main()`. SDL then goes back to the home
++screen when the program exits, and sets the XDG base directories, which
++`SDL_GetPrefPath()` uses. They are in the title's download data, `/download0`,
++if the package has any: give its size, in MiB, as `DOWNLOAD_DATA_SIZE` in the
++param.sfo of a PS4 package, or as `downloadDataSize` in the param.json of a PS5
++package. Without it, they are in folders that the system may clean, or that all
++homebrew shares.
 +
 +`SDL_GetBasePath()` is `/app0/` in a package, which is read-only.
 +
 +Drivers
 +-------
-+* Video: OpenGL, OpenGL ES 2 and Vulkan, all through Mesa. A window always
-+  fills the screen, whatever size it is created with, and the program gets
-+  `SDL_WINDOWEVENT_RESIZED`.
++* Video: OpenGL, OpenGL ES 2 and Vulkan, all through Mesa. Programs that draw
++  with `SDL_GetWindowSurface()` need Mesa too. A window always fills the screen,
++  whatever size it is created with, and the program gets `SDL_EVENT_WINDOW_RESIZED`.
 +* Joystick: one for each user logged in. The PS and SHARE buttons belong to
 +  the system.
 +* Keyboard: text input is on a US layout. `SDL_StartTextInput()` opens the
 +  on-screen keyboard of the system; its text is followed by a press of Return.
 +* Remote: the TV's remote (HDMI-CEC) or a media remote gives key events, see
 +  `src/video/sce/SDL_sceremote.c`.
-diff --git a/include/SDL_config.h.cmake b/include/SDL_config.h.cmake
-index 64b8413c8c..8a9edb8080 100644
---- a/include/SDL_config.h.cmake
-+++ b/include/SDL_config.h.cmake
-@@ -329,6 +329,7 @@
- #cmakedefine SDL_AUDIO_DRIVER_VITA @SDL_AUDIO_DRIVER_VITA@
- #cmakedefine SDL_AUDIO_DRIVER_PSP @SDL_AUDIO_DRIVER_PSP@
- #cmakedefine SDL_AUDIO_DRIVER_PS2 @SDL_AUDIO_DRIVER_PS2@
-+#cmakedefine SDL_AUDIO_DRIVER_SCE @SDL_AUDIO_DRIVER_SCE@
- #cmakedefine SDL_AUDIO_DRIVER_N3DS @SDL_AUDIO_DRIVER_N3DS@
- 
- /* Enable various input drivers */
-@@ -355,6 +356,7 @@
- #cmakedefine SDL_JOYSTICK_VITA @SDL_JOYSTICK_VITA@
- #cmakedefine SDL_JOYSTICK_PSP @SDL_JOYSTICK_PSP@
- #cmakedefine SDL_JOYSTICK_PS2 @SDL_JOYSTICK_PS2@
-+#cmakedefine SDL_JOYSTICK_SCE @SDL_JOYSTICK_SCE@
- #cmakedefine SDL_JOYSTICK_N3DS @SDL_JOYSTICK_N3DS@
- #cmakedefine SDL_HAPTIC_DUMMY @SDL_HAPTIC_DUMMY@
- #cmakedefine SDL_HAPTIC_LINUX @SDL_HAPTIC_LINUX@
-@@ -424,6 +426,7 @@
- #cmakedefine SDL_VIDEO_DRIVER_RISCOS @SDL_VIDEO_DRIVER_RISCOS@
- #cmakedefine SDL_VIDEO_DRIVER_PSP @SDL_VIDEO_DRIVER_PSP@
- #cmakedefine SDL_VIDEO_DRIVER_PS2 @SDL_VIDEO_DRIVER_PS2@
-+#cmakedefine SDL_VIDEO_DRIVER_SCE @SDL_VIDEO_DRIVER_SCE@
- 
- #cmakedefine SDL_VIDEO_DRIVER_KMSDRM @SDL_VIDEO_DRIVER_KMSDRM@
- #cmakedefine SDL_VIDEO_DRIVER_KMSDRM_DYNAMIC @SDL_VIDEO_DRIVER_KMSDRM_DYNAMIC@
-@@ -514,6 +517,7 @@
- #cmakedefine SDL_FILESYSTEM_VITA @SDL_FILESYSTEM_VITA@
- #cmakedefine SDL_FILESYSTEM_PSP @SDL_FILESYSTEM_PSP@
- #cmakedefine SDL_FILESYSTEM_PS2 @SDL_FILESYSTEM_PS2@
-+#cmakedefine SDL_FILESYSTEM_SCE @SDL_FILESYSTEM_SCE@
- #cmakedefine SDL_FILESYSTEM_N3DS @SDL_FILESYSTEM_N3DS@
- 
- /* Enable misc subsystem */
-diff --git a/include/SDL_hints.h b/include/SDL_hints.h
-index 6713d01fea..2369a8351a 100644
---- a/include/SDL_hints.h
-+++ b/include/SDL_hints.h
-@@ -2237,6 +2237,9 @@ extern "C" {
+diff --git a/include/SDL3/SDL_hints.h b/include/SDL3/SDL_hints.h
+index a38abf0..63878d1 100644
+--- a/include/SDL3/SDL_hints.h
++++ b/include/SDL3/SDL_hints.h
+@@ -3797,6 +3797,9 @@ extern "C" {
   */
- #define SDL_HINT_VIDEO_EGL_ALLOW_TRANSPARENCY "SDL_VIDEO_EGL_ALLOW_TRANSPARENCY"
+ #define SDL_HINT_VIDEO_EGL_ALLOW_GETDISPLAY_FALLBACK "SDL_VIDEO_EGL_ALLOW_GETDISPLAY_FALLBACK"
  
 +/* Whether an OpenGL window with 10 bits per component shows HDR10, if the screen takes it: "0" (default) or "1". */
 +#define SDL_HINT_VIDEO_PS4_HDR "SDL_VIDEO_PS4_HDR"
 +
  /**
-  * A variable controlling whether the graphics context is externally managed.
-  *
-diff --git a/include/SDL_main.h b/include/SDL_main.h
-index a1ef3e7464..2aba65610c 100644
---- a/include/SDL_main.h
-+++ b/include/SDL_main.h
-@@ -101,6 +101,10 @@
-  */
- #define SDL_MAIN_AVAILABLE
+  * A variable controlling whether the OpenGL context should be created with
+  * EGL.
+diff --git a/include/SDL3/SDL_main.h b/include/SDL3/SDL_main.h
+index 771572f..11409af 100644
+--- a/include/SDL3/SDL_main.h
++++ b/include/SDL3/SDL_main.h
+@@ -219,6 +219,10 @@
+            void reset_IOP(); \
+            void reset_IOP() {}
  
-+#elif defined(__PS4__) || defined(__PS5__)
-+/* SDL provides a main function that goes back to the home screen when the program exits */
-+#define SDL_MAIN_AVAILABLE
++    #elif defined(SDL_PLATFORM_PS4) || defined(SDL_PLATFORM_PS5)
++        /* SDL provides a main function that goes back to the home screen when the program exits */
++        #define SDL_MAIN_AVAILABLE
 +
- #elif defined(__PS2__)
- #define SDL_MAIN_AVAILABLE
- 
-diff --git a/include/SDL_platform.h b/include/SDL_platform.h
-index 64ece4fe70..553e89f0fa 100644
---- a/include/SDL_platform.h
-+++ b/include/SDL_platform.h
-@@ -214,6 +214,14 @@
- #if defined(PS2)
- #define __PS2__ 1
+     #elif defined(SDL_PLATFORM_3DS)
+         /*
+           On N3DS, SDL provides a main function that sets up the screens
+diff --git a/include/SDL3/SDL_platform_defines.h b/include/SDL3/SDL_platform_defines.h
+index 7963149..9c01a8b 100644
+--- a/include/SDL3/SDL_platform_defines.h
++++ b/include/SDL3/SDL_platform_defines.h
+@@ -453,6 +453,18 @@
+ #define SDL_PLATFORM_PS2 1
  #endif
-+#if defined(__ORBIS__)
-+#undef __PS4__
-+#define __PS4__ 1
-+#endif
-+#if defined(__PROSPERO__)
-+#undef __PS5__
-+#define __PS5__ 1
-+#endif
  
- /* The NACL compiler defines __native_client__ and __pnacl__
-  * Ref: http://www.chromium.org/nativeclient/pnacl/stability-of-the-pnacl-bitcode-abi
++#if defined(__ORBIS__)
++
++/* A preprocessor macro that is only defined if compiling for the PlayStation 4, where SDL_PLATFORM_FREEBSD is defined too. */
++#define SDL_PLATFORM_PS4 1
++#endif
++
++#if defined(__PROSPERO__)
++
++/* A preprocessor macro that is only defined if compiling for the PlayStation 5, where SDL_PLATFORM_FREEBSD is defined too. */
++#define SDL_PLATFORM_PS5 1
++#endif
++
+ #if defined(__vita__) || defined(__psp2__)
+ 
+ /**
+diff --git a/include/build_config/SDL_build_config.h.cmake b/include/build_config/SDL_build_config.h.cmake
+index 17cb8f2..7c82900 100644
+--- a/include/build_config/SDL_build_config.h.cmake
++++ b/include/build_config/SDL_build_config.h.cmake
+@@ -289,6 +289,7 @@
+ #cmakedefine SDL_AUDIO_DRIVER_PSP 1
+ #cmakedefine SDL_AUDIO_DRIVER_PS2 1
+ #cmakedefine SDL_AUDIO_DRIVER_N3DS 1
++#cmakedefine SDL_AUDIO_DRIVER_SCE 1
+ #cmakedefine SDL_AUDIO_DRIVER_NGAGE 1
+ #cmakedefine SDL_AUDIO_DRIVER_QNX 1
+ 
+@@ -311,6 +312,7 @@
+ #cmakedefine SDL_JOYSTICK_LINUX 1
+ #cmakedefine SDL_JOYSTICK_MFI 1
+ #cmakedefine SDL_JOYSTICK_N3DS 1
++#cmakedefine SDL_JOYSTICK_SCE 1
+ #cmakedefine SDL_JOYSTICK_PS2 1
+ #cmakedefine SDL_JOYSTICK_PSP 1
+ #cmakedefine SDL_JOYSTICK_RAWINPUT 1
+@@ -404,6 +406,7 @@
+ #cmakedefine SDL_VIDEO_DRIVER_KMSDRM_DYNAMIC @SDL_VIDEO_DRIVER_KMSDRM_DYNAMIC@
+ #cmakedefine SDL_VIDEO_DRIVER_KMSDRM_DYNAMIC_GBM @SDL_VIDEO_DRIVER_KMSDRM_DYNAMIC_GBM@
+ #cmakedefine SDL_VIDEO_DRIVER_N3DS 1
++#cmakedefine SDL_VIDEO_DRIVER_SCE 1
+ #cmakedefine SDL_VIDEO_DRIVER_NGAGE 1
+ #cmakedefine SDL_VIDEO_DRIVER_OFFSCREEN 1
+ #cmakedefine SDL_VIDEO_DRIVER_PS2 1
+@@ -518,6 +521,7 @@
+ #cmakedefine SDL_FILESYSTEM_PSP 1
+ #cmakedefine SDL_FILESYSTEM_PS2 1
+ #cmakedefine SDL_FILESYSTEM_N3DS 1
++#cmakedefine SDL_FILESYSTEM_SCE 1
+ 
+ #cmakedefine SDL_FILESYSTEM_PRIVATE 1
+ 
 diff --git a/src/SDL.c b/src/SDL.c
-index e21b500abb..569ea1b79a 100644
+index 3e61b8a..c69dfb2 100644
 --- a/src/SDL.c
 +++ b/src/SDL.c
-@@ -576,7 +576,11 @@ int SDL_GetRevisionNumber(void)
- /* Get the name of the platform */
- const char *SDL_GetPlatform(void)
+@@ -762,6 +762,10 @@ const char *SDL_GetPlatform(void)
  {
--#if defined(__AIX__)
-+#if defined(__PS4__)
+ #if defined(SDL_PLATFORM_PRIVATE)
+     return SDL_PLATFORM_PRIVATE_NAME;
++#elif defined(SDL_PLATFORM_PS4)
 +    return "PS4";
-+#elif defined(__PS5__)
++#elif defined(SDL_PLATFORM_PS5)
 +    return "PS5";
-+#elif defined(__AIX__)
+ #elif defined(SDL_PLATFORM_AIX)
      return "AIX";
- #elif defined(__ANDROID__)
-     return "Android";
+ #elif defined(SDL_PLATFORM_ANDROID)
+diff --git a/src/SDL_internal.h b/src/SDL_internal.h
+index 4750093..5fafdda 100644
+--- a/src/SDL_internal.h
++++ b/src/SDL_internal.h
+@@ -74,6 +74,17 @@
+ #define SDL_DECLSPEC
+ #endif
+ 
++#ifdef __SCE__
++/* SDL2 has functions with these names, and sdl2-compat is linked statically with SDL3 */
++#define SDL_CreateThreadWithStackSize SDL_CreateThreadWithStackSize_REAL
++#define SDL_GetRelativeMouseMode SDL_GetRelativeMouseMode_REAL
++#define SDL_LockSensors SDL_LockSensors_REAL
++#define SDL_SetRelativeMouseMode SDL_SetRelativeMouseMode_REAL
++#define SDL_UnlockSensors SDL_UnlockSensors_REAL
++#define SDL_VideoInit SDL_VideoInit_REAL
++#define SDL_VideoQuit SDL_VideoQuit_REAL
++#endif
++
+ #ifdef SDL_PLATFORM_APPLE
+ #ifndef _DARWIN_C_SOURCE
+ #define _DARWIN_C_SOURCE 1 // for memset_pattern4()
 diff --git a/src/audio/SDL_audio.c b/src/audio/SDL_audio.c
-index 1ab847aa49..d7caf4d354 100644
+index aed406c..dc1fe93 100644
 --- a/src/audio/SDL_audio.c
 +++ b/src/audio/SDL_audio.c
-@@ -105,6 +105,9 @@ static const AudioBootStrap *const bootstrap[] = {
- #ifdef SDL_AUDIO_DRIVER_PS2
-     &PS2AUDIO_bootstrap,
+@@ -74,6 +74,9 @@ static const AudioBootStrap *const bootstrap[] = {
+ #ifdef SDL_AUDIO_DRIVER_VITA
+     &VITAAUD_bootstrap,
  #endif
 +#ifdef SDL_AUDIO_DRIVER_SCE
 +    &SCEAUDIO_bootstrap,
 +#endif
- #ifdef SDL_AUDIO_DRIVER_PSP
-     &PSPAUDIO_bootstrap,
+ #ifdef SDL_AUDIO_DRIVER_N3DS
+     &N3DSAUDIO_bootstrap,
  #endif
 diff --git a/src/audio/SDL_sysaudio.h b/src/audio/SDL_sysaudio.h
-index 6e8de52915..f9267f9a46 100644
+index 9104be8..5b0c35b 100644
 --- a/src/audio/SDL_sysaudio.h
 +++ b/src/audio/SDL_sysaudio.h
-@@ -204,6 +204,7 @@ extern AudioBootStrap aaudio_bootstrap;
- extern AudioBootStrap openslES_bootstrap;
- extern AudioBootStrap ANDROIDAUDIO_bootstrap;
+@@ -386,6 +386,7 @@ extern AudioBootStrap OPENSLES_bootstrap;
  extern AudioBootStrap PS2AUDIO_bootstrap;
-+extern AudioBootStrap SCEAUDIO_bootstrap;
  extern AudioBootStrap PSPAUDIO_bootstrap;
  extern AudioBootStrap VITAAUD_bootstrap;
++extern AudioBootStrap SCEAUDIO_bootstrap;
  extern AudioBootStrap N3DSAUDIO_bootstrap;
+ extern AudioBootStrap NGAGEAUDIO_bootstrap;
+ extern AudioBootStrap EMSCRIPTENAUDIO_bootstrap;
 diff --git a/src/core/sce/SDL_sce.c b/src/core/sce/SDL_sce.c
 new file mode 100644
-index 0000000000..fbb3fe824a
+index 0000000..e280fcd
 --- /dev/null
 +++ b/src/core/sce/SDL_sce.c
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,72 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -374,11 +416,9 @@ index 0000000000..fbb3fe824a
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifdef __SCE__
-+
-+#include "SDL_error.h"
 +
 +#include "SDL_sce.h"
 +
@@ -386,59 +426,57 @@ index 0000000000..fbb3fe824a
 +
 +extern int scePadInit(void);
 +
-+int SCE_InitUserService(void)
++bool SCE_InitUserService(void)
 +{
 +    int err = sceUserServiceInitialize(NULL);
 +
 +    if (err != 0 && (unsigned)err != SCE_USER_SERVICE_ERROR_ALREADY_INITIALIZED) {
 +        return SDL_SetError("sceUserServiceInitialize: 0x%08x", (unsigned)err);
 +    }
-+    return 0;
++    return true;
 +}
 +
 +int SCE_GetForegroundUser(void)
 +{
 +    int user_id;
 +
-+    if (SCE_InitUserService() < 0 || sceUserServiceGetForegroundUser(&user_id) != 0) {
++    if (!SCE_InitUserService() || sceUserServiceGetForegroundUser(&user_id) != 0) {
 +        return SCE_USER_ID_INVALID;
 +    }
 +    return user_id;
 +}
 +
-+int SCE_InitPad(void)
++bool SCE_InitPad(void)
 +{
-+    static SDL_bool initialized = SDL_FALSE;
++    static bool initialized = false;
 +    int err;
 +
 +    if (initialized) {
-+        return 0;
++        return true;
 +    }
 +
-+    if (SCE_InitUserService() < 0) {
-+        return -1;
++    if (!SCE_InitUserService()) {
++        return false;
 +    }
 +
 +    err = scePadInit();
 +    if (err != 0) {
 +        return SDL_SetError("scePadInit: 0x%08x", (unsigned)err);
 +    }
-+    initialized = SDL_TRUE;
-+    return 0;
++    initialized = true;
++    return true;
 +}
 +
 +#endif /* __SCE__ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/core/sce/SDL_sce.h b/src/core/sce/SDL_sce.h
 new file mode 100644
-index 0000000000..1d5279f857
+index 0000000..baeaf50
 --- /dev/null
 +++ b/src/core/sce/SDL_sce.h
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,63 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -456,14 +494,14 @@ index 0000000000..1d5279f857
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifndef SDL_sce_h_
 +#define SDL_sce_h_
 +
 +/* What the drivers for the PS4 and PS5 share */
 +
-+#ifdef __PS5__
++#ifdef SDL_PLATFORM_PS5
 +#define SCE_NAME "PS5"
 +#define SCE_DRIVER_NAME "ps5"
 +#else
@@ -476,13 +514,13 @@ index 0000000000..1d5279f857
 +#define SCE_MAX_LOGIN_USERS 4
 +
 +/* sceUserServiceInitialize(), once; it is fine to call it again. */
-+extern int SCE_InitUserService(void);
++extern bool SCE_InitUserService(void);
 +
 +/* The user who is using the console. */
 +extern int SCE_GetForegroundUser(void);
 +
 +/* scePadInit(), once, for the joysticks and the remote. */
-+extern int SCE_InitPad(void);
++extern bool SCE_InitPad(void);
 +
 +/* libSceUserService */
 +typedef struct SCE_LoginUserIdList
@@ -499,30 +537,15 @@ index 0000000000..1d5279f857
 +extern int sceSystemServiceHideSplashScreen(void);
 +
 +#endif /* SDL_sce_h_ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
-diff --git a/src/dynapi/SDL_dynapi.h b/src/dynapi/SDL_dynapi.h
-index b5c9cbbe33..89a589d814 100644
---- a/src/dynapi/SDL_dynapi.h
-+++ b/src/dynapi/SDL_dynapi.h
-@@ -67,6 +67,8 @@
- #define SDL_DYNAMIC_API 0 /* The N-Gage doesn't support dynamic linking either */
- #elif defined(__3DS__)
- #define SDL_DYNAMIC_API 0 /* devkitARM doesn't support dynamic linking */
-+#elif defined(__ORBIS__) || defined(__PROSPERO__)
-+#define SDL_DYNAMIC_API 0 /* SDL is a static library on the PS4 and PS5 */
- #elif defined(DYNAPI_NEEDS_DLOPEN) && !defined(HAVE_DLOPEN)
- #define SDL_DYNAMIC_API 0 /* we need dlopen(), but don't have it.... */
- #endif
 diff --git a/src/filesystem/sce/SDL_sysfilesystem.c b/src/filesystem/sce/SDL_sysfilesystem.c
 new file mode 100644
-index 0000000000..2b0c8402e2
+index 0000000..a5b7c6c
 --- /dev/null
 +++ b/src/filesystem/sce/SDL_sysfilesystem.c
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,148 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -540,7 +563,7 @@ index 0000000000..2b0c8402e2
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifdef SDL_FILESYSTEM_SCE
 +
@@ -552,15 +575,13 @@ index 0000000000..2b0c8402e2
 +#include <unistd.h>
 +#include <sys/stat.h>
 +
-+#include "SDL_error.h"
-+#include "SDL_stdinc.h"
-+#include "SDL_filesystem.h"
++#include "../SDL_sysfilesystem.h"
 +#include "../../core/sce/SDL_sce.h"
 +
 +/* libkernel: the arguments the program was started with */
 +extern const char **getargv(void);
 +
-+char *SDL_GetBasePath(void)
++char *SDL_SYS_GetBasePath(void)
 +{
 +    const char **argv = getargv();
 +    char path[PATH_MAX];
@@ -581,59 +602,55 @@ index 0000000000..2b0c8402e2
 +    return SDL_strdup(path);
 +}
 +
-+/* The folder that SDL_GetPrefPath() is in, with a slash at the end */
-+static int SCE_GetPrefRoot(char *path, size_t size)
++char *SDL_SYS_GetExeName(void)
 +{
-+    const char *dir = SDL_getenv("XDG_DATA_HOME"); /* set by SDL2main */
-+#ifdef __PS5__
++    return SDL_strdup(getprogname());
++}
++
++/* The folder that SDL_GetPrefPath() is in, with a slash at the end */
++static bool SCE_GetPrefRoot(char *path, size_t size)
++{
++    const char *dir = SDL_getenv_unsafe("XDG_DATA_HOME"); /* set by SDL_RunApp() */
++#ifdef SDL_PLATFORM_PS5
 +    int user_id;
 +#endif
 +
 +    if (dir && *dir) {
 +        SDL_snprintf(path, size, "%s/", dir);
-+        return 0;
++        return true;
 +    }
 +
-+#ifdef __PS5__
++#ifdef SDL_PLATFORM_PS5
 +    user_id = SCE_GetForegroundUser();
 +    if (user_id == SCE_USER_ID_INVALID) {
 +        return SDL_SetError("No user is logged in");
 +    }
 +    SDL_snprintf(path, size, "/user/home/%04x/", (unsigned)user_id);
-+    return 0;
++    return true;
 +#else
-+    dir = SDL_getenv("HOME");
++    dir = SDL_getenv_unsafe("HOME");
 +    if (dir && *dir) {
 +        SDL_snprintf(path, size, "%s/.local/share/", dir);
-+        return 0;
++        return true;
 +    }
 +    return SDL_SetError("neither XDG_DATA_HOME nor HOME environment is set");
 +#endif
 +}
 +
-+char *SDL_GetPrefPath(const char *org, const char *app)
++char *SDL_SYS_GetPrefPath(const char *org, const char *app)
 +{
 +    char root[PATH_MAX];
 +    char *retval;
 +    char *ptr;
 +    size_t len;
 +
-+    if (!app) {
-+        SDL_InvalidParamError("app");
-+        return NULL;
-+    }
-+    if (!org) {
-+        org = "";
-+    }
-+
-+    if (SCE_GetPrefRoot(root, sizeof(root)) < 0) {
++    if (!SCE_GetPrefRoot(root, sizeof(root))) {
 +        return NULL;
 +    }
 +
 +    len = SDL_strlen(root) + SDL_strlen(org) + SDL_strlen(app) + 3;
 +    retval = (char *)SDL_malloc(len);
 +    if (!retval) {
-+        SDL_OutOfMemory();
 +        return NULL;
 +    }
 +
@@ -662,44 +679,53 @@ index 0000000000..2b0c8402e2
 +    return retval;
 +}
 +
-+#endif /* SDL_FILESYSTEM_SCE */
++char *SDL_SYS_GetUserFolder(SDL_Folder folder)
++{
++    char root[PATH_MAX];
 +
-+/* vi: set ts=4 sw=4 expandtab: */
++    if (folder != SDL_FOLDER_HOME && folder != SDL_FOLDER_SAVEDGAMES) {
++        SDL_Unsupported();
++        return NULL;
++    }
++    return SCE_GetPrefRoot(root, sizeof(root)) ? SDL_strdup(root) : NULL;
++}
++
++#endif /* SDL_FILESYSTEM_SCE */
 diff --git a/src/joystick/SDL_joystick.c b/src/joystick/SDL_joystick.c
-index e968288599..044f72ce18 100644
+index 3ee5c21..d014706 100644
 --- a/src/joystick/SDL_joystick.c
 +++ b/src/joystick/SDL_joystick.c
-@@ -94,6 +94,9 @@ static SDL_JoystickDriver *SDL_joystick_drivers[] = {
- #ifdef SDL_JOYSTICK_PS2
-     &SDL_PS2_JoystickDriver,
+@@ -103,6 +103,9 @@ static SDL_JoystickDriver *SDL_joystick_drivers[] = {
+ #ifdef SDL_JOYSTICK_VITA
+     &SDL_VITA_JoystickDriver,
  #endif
 +#ifdef SDL_JOYSTICK_SCE
 +    &SDL_SCE_JoystickDriver,
 +#endif
- #ifdef SDL_JOYSTICK_PSP
-     &SDL_PSP_JoystickDriver,
+ #ifdef SDL_JOYSTICK_N3DS
+     &SDL_N3DS_JoystickDriver,
  #endif
 diff --git a/src/joystick/SDL_sysjoystick.h b/src/joystick/SDL_sysjoystick.h
-index cabb69af55..9a2f555645 100644
+index 47ce42c..ef50a00 100644
 --- a/src/joystick/SDL_sysjoystick.h
 +++ b/src/joystick/SDL_sysjoystick.h
-@@ -250,6 +250,7 @@ extern SDL_JoystickDriver SDL_WINDOWS_JoystickDriver;
- extern SDL_JoystickDriver SDL_WINMM_JoystickDriver;
- extern SDL_JoystickDriver SDL_OS2_JoystickDriver;
+@@ -261,6 +261,7 @@ extern SDL_JoystickDriver SDL_WINMM_JoystickDriver;
  extern SDL_JoystickDriver SDL_PS2_JoystickDriver;
-+extern SDL_JoystickDriver SDL_SCE_JoystickDriver;
  extern SDL_JoystickDriver SDL_PSP_JoystickDriver;
  extern SDL_JoystickDriver SDL_VITA_JoystickDriver;
++extern SDL_JoystickDriver SDL_SCE_JoystickDriver;
  extern SDL_JoystickDriver SDL_N3DS_JoystickDriver;
+ extern SDL_JoystickDriver SDL_GAMEINPUT_JoystickDriver;
+ 
 diff --git a/src/locale/sce/SDL_syslocale.c b/src/locale/sce/SDL_syslocale.c
 new file mode 100644
-index 0000000000..230e73a6b6
+index 0000000..4cc1a54
 --- /dev/null
 +++ b/src/locale/sce/SDL_syslocale.c
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,76 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -718,7 +744,7 @@ index 0000000000..230e73a6b6
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
 +
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +#include "../SDL_syslocale.h"
 +
 +/* The system language the user picked in the system's settings */
@@ -728,7 +754,7 @@ index 0000000000..230e73a6b6
 +/* libSceSystemService */
 +extern int sceSystemServiceParamGetInt(int param_id, int *value);
 +
-+void SDL_SYS_GetPreferredLocales(char *buf, size_t buflen)
++bool SDL_SYS_GetPreferredLocales(char *buf, size_t buflen)
 +{
 +    /* Indexed by the system's language ids */
 +    static const char *const sce_locales[] = {
@@ -771,18 +797,30 @@ index 0000000000..230e73a6b6
 +    }
 +
 +    SDL_strlcpy(buf, sce_locales[language], buflen);
++    return true;
 +}
-+
-+/* vi: set ts=4 sw=4 expandtab: */
-diff --git a/src/main/sce/SDL_sce_main.c b/src/main/sce/SDL_sce_main.c
+diff --git a/src/main/SDL_runapp.c b/src/main/SDL_runapp.c
+index c0ccd8f..ceb50a2 100644
+--- a/src/main/SDL_runapp.c
++++ b/src/main/SDL_runapp.c
+@@ -29,6 +29,8 @@
+     !defined(SDL_PLATFORM_EMSCRIPTEN) && \
+     !defined(SDL_PLATFORM_PSP) && \
+     !defined(SDL_PLATFORM_PS2) && \
++    !defined(SDL_PLATFORM_PS4) && \
++    !defined(SDL_PLATFORM_PS5) && \
+     !defined(SDL_PLATFORM_3DS)
+ 
+ int SDL_RunApp(int argc, char *argv[], SDL_main_func mainFunction, void * reserved)
+diff --git a/src/main/sce/SDL_sysmain_runapp.c b/src/main/sce/SDL_sysmain_runapp.c
 new file mode 100644
-index 0000000000..c3ee60ed7b
+index 0000000..c700c9b
 --- /dev/null
-+++ b/src/main/sce/SDL_sce_main.c
-@@ -0,0 +1,162 @@
++++ b/src/main/sce/SDL_sysmain_runapp.c
+@@ -0,0 +1,155 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -800,21 +838,16 @@ index 0000000000..c3ee60ed7b
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "SDL_config.h"
++#include "SDL_internal.h"
 +
 +#ifdef __SCE__
 +
-+#include "SDL_main.h"
++#include "../SDL_main_callbacks.h"
 +
 +#include <stdio.h>
 +#include <stdlib.h>
-+#include <string.h>
 +#include <sys/stat.h>
 +#include <unistd.h>
-+
-+#ifdef main
-+#undef main
-+#endif
 +
 +/* libSceSystemService */
 +extern int sceSystemServiceLoadExec(const char *path, char *const argv[]);
@@ -845,7 +878,7 @@ index 0000000000..c3ee60ed7b
 +    }
 +}
 +
-+#ifdef __PS4__
++#ifdef SDL_PLATFORM_PS4
 +
 +/* libSceSysmodule */
 +extern int sceSysmoduleLoadModule(unsigned short id);
@@ -889,7 +922,7 @@ index 0000000000..c3ee60ed7b
 +    return sceAppContentTemporaryDataMount2(0, &SCE_temp_data);
 +}
 +
-+#endif /* __PS4__ */
++#endif /* SDL_PLATFORM_PS4 */
 +
 +/*
 + * Uses the title's download data, which a package gets by giving its size,
@@ -903,7 +936,7 @@ index 0000000000..c3ee60ed7b
 +    char shared[128];
 +
 +    if (!sceKernelIsInSandbox()) {
-+#ifdef __PS4__
++#ifdef SDL_PLATFORM_PS4
 +        SCE_SetXdgDirs("/user/temp/common_temp");
 +#endif
 +        return;
@@ -912,7 +945,7 @@ index 0000000000..c3ee60ed7b
 +        SCE_SetXdgDirs("/download0");
 +        return;
 +    }
-+#ifdef __PS4__
++#ifdef SDL_PLATFORM_PS4
 +    if (SCE_MountTempData() == 0) {
 +        SCE_SetXdgDirs("/temp0");
 +        return;
@@ -929,28 +962,26 @@ index 0000000000..c3ee60ed7b
 +    sceSystemServiceLoadExec("exit", NULL);
 +}
 +
-+int main(int argc, char *argv[])
++int SDL_RunApp(int argc, char *argv[], SDL_main_func mainFunction, void *reserved)
 +{
++    (void)reserved;
++
 +    atexit(SCE_ExitToHomeScreen);
 +    SCE_InitXdgDirs(); /* for SDL_GetPrefPath() and the shader cache of Mesa */
 +
-+    SDL_SetMainReady();
-+
-+    return SDL_main(argc, argv);
++    return SDL_CallMainFunction(argc, argv, mainFunction);
 +}
 +
 +#endif /* __SCE__ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/misc/sce/SDL_sysurl.c b/src/misc/sce/SDL_sysurl.c
 new file mode 100644
-index 0000000000..7db4744c4a
+index 0000000..1d16248
 --- /dev/null
 +++ b/src/misc/sce/SDL_sysurl.c
 @@ -0,0 +1,43 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -969,70 +1000,70 @@ index 0000000000..7db4744c4a
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
 +
++#include "SDL_internal.h"
++
 +#include "../SDL_sysurl.h"
 +#include "../../core/sce/SDL_sce.h"
 +
 +/* libSceSystemService */
 +extern int sceSystemServiceLaunchWebBrowser(const char *uri, const void *param);
 +
-+int SDL_SYS_OpenURL(const char *url)
++bool SDL_SYS_OpenURL(const char *url)
 +{
 +    int err;
 +
-+    if (SCE_InitUserService() < 0) {
-+        return -1;
++    if (!SCE_InitUserService()) {
++        return false;
 +    }
 +
 +    err = sceSystemServiceLaunchWebBrowser(url, NULL);
 +    if (err < 0) {
 +        return SDL_SetError("sceSystemServiceLaunchWebBrowser: 0x%08x", (unsigned)err);
 +    }
-+    return 0;
++    return true;
 +}
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/SDL_egl.c b/src/video/SDL_egl.c
-index 50f7082f48..8ccd5fb365 100644
+index e26d31c..3c1080d 100644
 --- a/src/video/SDL_egl.c
 +++ b/src/video/SDL_egl.c
-@@ -87,6 +87,14 @@
+@@ -95,6 +95,14 @@
  #define DEFAULT_OGL_ES_PVR "libGLES_CM.dylib"   //???
  #define DEFAULT_OGL_ES     "libGLESv1_CM.dylib" //???
  
-+#elif defined(SDL_VIDEO_DRIVER_SCE) && defined(__PS4__)
-+/* Programs do not need to ship libGL: OpenGL comes from eglGetProcAddress() */
++#elif defined(SDL_VIDEO_DRIVER_SCE) && defined(SDL_PLATFORM_PS4)
++// Programs do not need to ship libGL: OpenGL comes from eglGetProcAddress()
 +#define DEFAULT_OGL        "libEGL.so.1"
 +#define DEFAULT_EGL        "libEGL.so.1"
 +#define DEFAULT_OGL_ES2    "libGLESv2.so.2"
 +#define DEFAULT_OGL_ES_PVR "libGLES_CM.so.1"
 +#define DEFAULT_OGL_ES     "libGLESv1_CM.so.1"
 +
- #elif defined(__OpenBSD__)
- /* OpenBSD */
+ #elif defined(SDL_PLATFORM_OPENBSD)
+ // OpenBSD
  #define DEFAULT_OGL        "libGL.so"
 diff --git a/src/video/SDL_sysvideo.h b/src/video/SDL_sysvideo.h
-index faf598be38..10c87acc57 100644
+index 1fdc5bf..7e89556 100644
 --- a/src/video/SDL_sysvideo.h
 +++ b/src/video/SDL_sysvideo.h
-@@ -466,6 +466,7 @@ extern VideoBootStrap PND_bootstrap;
- extern VideoBootStrap UIKIT_bootstrap;
- extern VideoBootStrap Android_bootstrap;
- extern VideoBootStrap PS2_bootstrap;
-+extern VideoBootStrap SCE_bootstrap;
+@@ -533,6 +533,7 @@ extern VideoBootStrap PS2_bootstrap;
  extern VideoBootStrap PSP_bootstrap;
  extern VideoBootStrap VITA_bootstrap;
  extern VideoBootStrap RISCOS_bootstrap;
++extern VideoBootStrap SCE_bootstrap;
+ extern VideoBootStrap N3DS_bootstrap;
+ extern VideoBootStrap NGAGE_bootstrap;
+ extern VideoBootStrap RPI_bootstrap;
 diff --git a/src/video/SDL_video.c b/src/video/SDL_video.c
-index 2f6c631d12..b783bab323 100644
+index 88f833e..3079e0b 100644
 --- a/src/video/SDL_video.c
 +++ b/src/video/SDL_video.c
-@@ -108,6 +108,9 @@ static VideoBootStrap *bootstrap[] = {
- #ifdef SDL_VIDEO_DRIVER_PS2
-     &PS2_bootstrap,
+@@ -125,6 +125,9 @@ static VideoBootStrap *bootstrap[] = {
+ #ifdef SDL_VIDEO_DRIVER_VITA
+     &VITA_bootstrap,
  #endif
 +#ifdef SDL_VIDEO_DRIVER_SCE
 +    &SCE_bootstrap,
 +#endif
- #ifdef SDL_VIDEO_DRIVER_PSP
-     &PSP_bootstrap,
+ #ifdef SDL_VIDEO_DRIVER_N3DS
+     &N3DS_bootstrap,
  #endif

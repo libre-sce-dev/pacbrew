@@ -1,24 +1,24 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
-Date: Thu, 17 Dec 2026 20:05:30 +0100
+Date: Tue, 29 Dec 2026 01:19:01 +0100
 Subject: [PATCH 2/4] ps4, ps5: an audio driver on libSceAudioOut
 
 ---
- src/audio/sce/SDL_sceaudio.c | 216 +++++++++++++++++++++++++++++++++++
- src/audio/sce/SDL_sceaudio.h |  41 +++++++
- 2 files changed, 257 insertions(+)
+ src/audio/sce/SDL_sceaudio.c | 195 +++++++++++++++++++++++++++++++++++
+ src/audio/sce/SDL_sceaudio.h |  39 +++++++
+ 2 files changed, 234 insertions(+)
  create mode 100644 src/audio/sce/SDL_sceaudio.c
  create mode 100644 src/audio/sce/SDL_sceaudio.h
 
 diff --git a/src/audio/sce/SDL_sceaudio.c b/src/audio/sce/SDL_sceaudio.c
 new file mode 100644
-index 0000000000..8dd1efca51
+index 0000000..72d3cb2
 --- /dev/null
 +++ b/src/audio/sce/SDL_sceaudio.c
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,195 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -36,15 +36,12 @@ index 0000000000..8dd1efca51
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifdef SDL_AUDIO_DRIVER_SCE
 +
 +/* Audio on the main port of libSceAudioOut: 48 kHz, 16-bit or float, mono, stereo or 7.1 */
 +
-+#include "SDL_audio.h"
-+#include "SDL_cpuinfo.h"
-+#include "../SDL_audio_c.h"
 +#include "SDL_sceaudio.h"
 +#include "../../core/sce/SDL_sce.h"
 +
@@ -68,7 +65,7 @@ index 0000000000..8dd1efca51
 +extern int sceAudioOutClose(int handle);
 +
 +/* A port takes 256 to 2048 samples per channel, in steps of 256. */
-+static Uint16 SCEAUDIO_SampleCount(Uint16 samples)
++static int SCEAUDIO_SampleCount(int samples)
 +{
 +    if (samples >= 2048) {
 +        return 2048;
@@ -79,9 +76,9 @@ index 0000000000..8dd1efca51
 +    return samples & ~255;
 +}
 +
-+static Uint32 SCEAUDIO_Format(SDL_AudioFormat format, Uint8 channels)
++static Uint32 SCEAUDIO_Format(SDL_AudioFormat format, int channels)
 +{
-+    const SDL_bool is_float = (format == AUDIO_F32LSB);
++    const bool is_float = (format == SDL_AUDIO_F32LE);
 +
 +    switch (channels) {
 +    case 1:
@@ -93,91 +90,80 @@ index 0000000000..8dd1efca51
 +    }
 +}
 +
-+static int SCEAUDIO_OpenDevice(SDL_AudioDevice *_this, const char *devname)
++static bool SCEAUDIO_OpenDevice(SDL_AudioDevice *device)
 +{
-+    SDL_AudioFormat test_format;
 +    struct SDL_PrivateAudioData *hidden;
-+    int handle;
 +    int i;
 +
 +    hidden = (struct SDL_PrivateAudioData *)SDL_calloc(1, sizeof(*hidden));
 +    if (!hidden) {
-+        return SDL_OutOfMemory();
++        return false;
 +    }
 +    hidden->handle = -1;
-+    _this->hidden = hidden;
++    device->hidden = hidden;
 +
-+    for (test_format = SDL_FirstAudioFormat(_this->spec.format); test_format; test_format = SDL_NextAudioFormat()) {
-+        if (test_format == AUDIO_S16LSB || test_format == AUDIO_F32LSB) {
-+            break;
-+        }
++    if (device->spec.format != SDL_AUDIO_S16LE) {
++        device->spec.format = SDL_AUDIO_F32LE;
 +    }
-+    if (!test_format) {
-+        return SDL_SetError(SCE_DRIVER_NAME ": Unsupported audio format");
++    if (device->spec.channels > 2) {
++        device->spec.channels = 8;
 +    }
++    device->spec.freq = SCEAUDIO_FREQ;
++    device->sample_frames = SCEAUDIO_SampleCount(device->sample_frames);
 +
-+    _this->spec.format = test_format;
-+    _this->spec.freq = SCEAUDIO_FREQ;
-+    _this->spec.samples = SCEAUDIO_SampleCount(_this->spec.samples);
-+    if (_this->spec.channels > 2) {
-+        _this->spec.channels = 8;
-+    } else if (_this->spec.channels < 1) {
-+        _this->spec.channels = 2;
-+    }
-+
-+    handle = sceAudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
-+                             _this->spec.samples, SCEAUDIO_FREQ,
-+                             SCEAUDIO_Format(test_format, _this->spec.channels));
-+    if (handle < 0 && _this->spec.channels == 8) {
++    hidden->handle = sceAudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
++                                     device->sample_frames, SCEAUDIO_FREQ,
++                                     SCEAUDIO_Format(device->spec.format, device->spec.channels));
++    if (hidden->handle < 0 && device->spec.channels == 8) {
 +        /* No 7.1 port: SDL mixes down to stereo instead. */
-+        _this->spec.channels = 2;
-+        handle = sceAudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
-+                                 _this->spec.samples, SCEAUDIO_FREQ,
-+                                 SCEAUDIO_Format(test_format, 2));
++        device->spec.channels = 2;
++        hidden->handle = sceAudioOutOpen(SCE_USER_ID_SYSTEM, SCEAUDIO_PORT_TYPE_MAIN, 0,
++                                         device->sample_frames, SCEAUDIO_FREQ,
++                                         SCEAUDIO_Format(device->spec.format, 2));
 +    }
-+    if (handle < 0) {
-+        return SDL_SetError("sceAudioOutOpen: 0x%08x", (unsigned)handle);
++    if (hidden->handle < 0) {
++        return SDL_SetError("sceAudioOutOpen: 0x%08x", (unsigned)hidden->handle);
 +    }
-+    hidden->handle = handle;
 +
-+    SDL_CalculateAudioSpec(&_this->spec);
++    SDL_UpdatedAudioDeviceFormat(device);
 +
-+    /* SIMD-aligned, for SDL's mixer and converters. */
-+    hidden->rawbuf = (Uint8 *)SDL_SIMDAlloc(_this->spec.size * SCEAUDIO_NUM_BUFFERS);
++    hidden->rawbuf = (Uint8 *)SDL_aligned_alloc(SDL_GetSIMDAlignment(), device->buffer_size * SCEAUDIO_NUM_BUFFERS);
 +    if (!hidden->rawbuf) {
-+        return SDL_OutOfMemory();
++        return false;
 +    }
-+    SDL_memset(hidden->rawbuf, _this->spec.silence, _this->spec.size * SCEAUDIO_NUM_BUFFERS);
++    SDL_memset(hidden->rawbuf, device->silence_value, device->buffer_size * SCEAUDIO_NUM_BUFFERS);
 +    for (i = 0; i < SCEAUDIO_NUM_BUFFERS; i++) {
-+        hidden->mixbufs[i] = hidden->rawbuf + i * _this->spec.size;
++        hidden->mixbufs[i] = hidden->rawbuf + i * device->buffer_size;
 +    }
-+    hidden->next_buffer = 0;
 +
-+    return 0;
++    return true;
 +}
 +
-+static void SCEAUDIO_PlayDevice(SDL_AudioDevice *_this)
++static bool SCEAUDIO_PlayDevice(SDL_AudioDevice *device, const Uint8 *buffer, int buflen)
 +{
-+    struct SDL_PrivateAudioData *hidden = _this->hidden;
++    return true; /* SDL has locked the device, so WaitDevice plays the buffer, as that blocks */
++}
++
++static bool SCEAUDIO_WaitDevice(SDL_AudioDevice *device)
++{
++    struct SDL_PrivateAudioData *hidden = device->hidden;
 +
 +    /* Blocks until the buffer given last time has been played. */
-+    sceAudioOutOutput(hidden->handle, hidden->mixbufs[hidden->next_buffer]);
++    if (sceAudioOutOutput(hidden->handle, hidden->mixbufs[hidden->next_buffer]) < 0) {
++        return false;
++    }
 +    hidden->next_buffer = (hidden->next_buffer + 1) % SCEAUDIO_NUM_BUFFERS;
++    return true;
 +}
 +
-+static void SCEAUDIO_WaitDevice(SDL_AudioDevice *_this)
++static Uint8 *SCEAUDIO_GetDeviceBuf(SDL_AudioDevice *device, int *buffer_size)
 +{
-+    /* sceAudioOutOutput() in PlayDevice is what waits. */
++    return device->hidden->mixbufs[device->hidden->next_buffer];
 +}
 +
-+static Uint8 *SCEAUDIO_GetDeviceBuf(SDL_AudioDevice *_this)
++static void SCEAUDIO_CloseDevice(SDL_AudioDevice *device)
 +{
-+    return _this->hidden->mixbufs[_this->hidden->next_buffer];
-+}
-+
-+static void SCEAUDIO_CloseDevice(SDL_AudioDevice *_this)
-+{
-+    struct SDL_PrivateAudioData *hidden = _this->hidden;
++    struct SDL_PrivateAudioData *hidden = device->hidden;
 +
 +    if (!hidden) {
 +        return;
@@ -190,28 +176,24 @@ index 0000000000..8dd1efca51
 +        hidden->handle = -1;
 +    }
 +
-+    SDL_SIMDFree(hidden->rawbuf);
++    SDL_aligned_free(hidden->rawbuf);
 +    SDL_free(hidden);
-+    _this->hidden = NULL;
++    device->hidden = NULL;
 +}
 +
-+static void SCEAUDIO_Deinitialize(void)
++static bool SCEAUDIO_Init(SDL_AudioDriverImpl *impl)
 +{
 +    /* libSceAudioOut can not be terminated, and fails when initialized again */
-+}
-+
-+static SDL_bool SCEAUDIO_Init(SDL_AudioDriverImpl *impl)
-+{
-+    static SDL_bool initialized = SDL_FALSE;
++    static bool initialized = false;
 +    int err;
 +
 +    if (!initialized) {
 +        err = sceAudioOutInit();
 +        if (err < 0 && (unsigned)err != SCEAUDIO_ERROR_ALREADY_INIT) {
 +            SDL_SetError("sceAudioOutInit: 0x%08x", (unsigned)err);
-+            return SDL_FALSE;
++            return false;
 +        }
-+        initialized = SDL_TRUE;
++        initialized = true;
 +    }
 +
 +    impl->OpenDevice = SCEAUDIO_OpenDevice;
@@ -219,28 +201,25 @@ index 0000000000..8dd1efca51
 +    impl->WaitDevice = SCEAUDIO_WaitDevice;
 +    impl->GetDeviceBuf = SCEAUDIO_GetDeviceBuf;
 +    impl->CloseDevice = SCEAUDIO_CloseDevice;
-+    impl->Deinitialize = SCEAUDIO_Deinitialize;
-+    impl->OnlyHasDefaultOutputDevice = SDL_TRUE;
++    impl->OnlyHasDefaultPlaybackDevice = true;
 +
-+    return SDL_TRUE;
++    return true;
 +}
 +
 +AudioBootStrap SCEAUDIO_bootstrap = {
-+    SCE_DRIVER_NAME, SCE_NAME " audio driver", SCEAUDIO_Init, SDL_FALSE
++    SCE_DRIVER_NAME, SCE_NAME " audio driver", SCEAUDIO_Init, false, false
 +};
 +
 +#endif /* SDL_AUDIO_DRIVER_SCE */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/audio/sce/SDL_sceaudio.h b/src/audio/sce/SDL_sceaudio.h
 new file mode 100644
-index 0000000000..57378b3321
+index 0000000..d7c44d4
 --- /dev/null
 +++ b/src/audio/sce/SDL_sceaudio.h
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,39 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -258,7 +237,7 @@ index 0000000000..57378b3321
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifndef SDL_sceaudio_h_
 +#define SDL_sceaudio_h_
@@ -277,5 +256,3 @@ index 0000000000..57378b3321
 +};
 +
 +#endif /* SDL_sceaudio_h_ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */

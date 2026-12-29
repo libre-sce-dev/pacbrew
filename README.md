@@ -3,7 +3,7 @@
 The LibreSCE SDK and libraries for PS4 and PS5 homebrew, packaged
 as Arch Linux style PKGBUILDs. There is one recipe for both consoles.
 
-The libraries include SDL2, Mesa (OpenGL, OpenGL ES and Vulkan), FFmpeg, mpv,
+The libraries include SDL2, SDL3, Mesa (OpenGL, OpenGL ES and Vulkan), FFmpeg, mpv,
 curl and OpenSSL.
 
 ## Building

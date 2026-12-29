@@ -2,22 +2,26 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-sdl3
 pkgver=3.4.18
-pkgrel=1
+pkgrel=2
 pkgdesc='A library for portable low-level access to video, audio, input and GPUs'
-arch=('ps5')
+arch=('ps4' 'ps5')
 url='https://libsdl.org'
 license=('Zlib')
 options=(!strip staticlibs)
 source=("https://github.com/libsdl-org/SDL/releases/download/release-${pkgver}/SDL3-${pkgver}.tar.gz"
-	"0001-ps5-audio-controllers-and-filesystem-on-the-PlayStat.patch"
-	"0002-ps5-video-driver-with-OpenGL-OpenGL-ES-and-Vulkan.patch"
-	"0003-cmake-the-PlayStation-5.patch")
+	"0001-ps4-ps5-the-platform-with-the-homebrew-SDKs.patch"
+	"0002-ps4-ps5-an-audio-driver-on-libSceAudioOut.patch"
+	"0003-ps4-ps5-a-joystick-driver-for-the-DualShock-4-and-Du.patch"
+	"0004-ps4-ps5-a-video-driver-on-Mesa-OpenGL-OpenGL-ES-and-.patch")
 sha256sums=('9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3'
-	    '906c3aa982fc455a82814e26ea17d9ae79cec3a23b9c08ef21a657a912a4c870'
-	    '25afa4e86c13090845fc668de1b5b33bf9ff1d6946364bcff9d8281e4c716875'
-	    '2f3c9ed900bbc82e16152f4b7358755d31ac0356c5e03e48b612874e91d327b8')
+	    '2016e51091d1617d718f6d4c52ab60a5eddff3ddbc8dbff2101bc65d5e7a1a1c'
+	    'c718a2b475b1acb365b6631c4a10507aaf65f4a384cf07894d3194aab6b581db'
+	    'b5ef7186193e89b0866089354160a0c8504fb1e50db5ef0fcb2947f7b112f904'
+	    '58cfa71aeecdce6bc501b050a630382ad1b8c19780ef4b935f219e073d71d08b')
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
+# SDL loads the libraries of Mesa when a program asks for them
+optdepends=("${PLATFORM}-mesa: OpenGL, OpenGL ES and Vulkan")
 
 prepare() {
     cd SDL3-${pkgver}
@@ -34,8 +38,6 @@ build() {
     ${CMAKE} -B build -S . \
 	     -DCMAKE_BUILD_TYPE=Release \
 	     -DCMAKE_VERBOSE_MAKEFILE=OFF \
-	     -DSDL_SHARED=ON \
-	     -DSDL_STATIC=ON \
 	     -DSDL_TESTS=OFF \
 	     -DSDL_EXAMPLES=OFF
     ${CMAKE} --build build

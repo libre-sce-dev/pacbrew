@@ -1,20 +1,28 @@
 source ../platform.sh
 
-# Not in the group, as it conflicts with SDL2
 pkgname=${PLATFORM}-sdl2-compat
 pkgver=2.32.74
-pkgrel=1
+pkgrel=2
 pkgdesc='An SDL2 compatibility layer that uses SDL3 behind the scenes'
-arch=('ps5')
+arch=('ps4' 'ps5')
 url='https://github.com/libsdl-org/sdl2-compat'
 license=('Zlib')
 options=(!strip staticlibs)
-source=("https://github.com/libsdl-org/sdl2-compat/releases/download/release-${pkgver}/sdl2-compat-${pkgver}.tar.gz")
-sha256sums=('ec68abde77e2e459c8abc4f9587b8976b5d2a657b2bfda2fb3a079b0f8924588')
+source=("https://github.com/libsdl-org/sdl2-compat/releases/download/release-${pkgver}/sdl2-compat-${pkgver}.tar.gz"
+	"0001-ps4-ps5-a-static-library-with-SDL3-linked-in.patch")
+sha256sums=('ec68abde77e2e459c8abc4f9587b8976b5d2a657b2bfda2fb3a079b0f8924588'
+	    '3bb4d3f1a32feb6d6fc914b236577761f1276375eeedbe08c1881b2c1d15f5d5')
+groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-sdl3")
 makedepends=("libre-sce-sdk")
 provides=("${PLATFORM}-sdl2")
 conflicts=("${PLATFORM}-sdl2")
+replaces=("${PLATFORM}-sdl2")
+
+prepare() {
+    cd sdl2-compat-${pkgver}
+    patch -Np1 -i "${srcdir}/0001-ps4-ps5-a-static-library-with-SDL3-linked-in.patch"
+}
 
 build() {
     source "${TOOLCHAIN}"
@@ -33,4 +41,7 @@ package() {
     cd sdl2-compat-${pkgver}
 
     DESTDIR="${pkgdir}/${SYSROOT}" ${CMAKE} --install build
+
+    # The name that other packages look for
+    ln -s sdl2-compat.pc "${pkgdir}/${SYSROOT}/${PREFIX}/lib/pkgconfig/sdl2.pc"
 }

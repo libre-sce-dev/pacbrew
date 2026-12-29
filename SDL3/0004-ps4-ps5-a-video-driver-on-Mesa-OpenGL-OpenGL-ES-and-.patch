@@ -1,20 +1,20 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?John=20T=C3=B6rnblom?= <john.tornblom@gmail.com>
-Date: Thu, 17 Dec 2026 20:05:30 +0100
+Date: Tue, 29 Dec 2026 01:19:01 +0100
 Subject: [PATCH 4/4] ps4, ps5: a video driver on Mesa: OpenGL, OpenGL ES and
  Vulkan
 
 ---
- src/video/sce/SDL_scekeyboard.c | 440 ++++++++++++++++++++++++++++++++
- src/video/sce/SDL_scekeyboard.h |  43 ++++
- src/video/sce/SDL_sceopengles.c | 182 +++++++++++++
- src/video/sce/SDL_sceremote.c   | 183 +++++++++++++
- src/video/sce/SDL_sceremote.h   |  32 +++
- src/video/sce/SDL_scevideo.c    | 229 +++++++++++++++++
- src/video/sce/SDL_scevideo.h    |  65 +++++
- src/video/sce/SDL_scevulkan.c   | 214 ++++++++++++++++
- src/video/sce/SDL_scevulkan.h   |  43 ++++
- 9 files changed, 1431 insertions(+)
+ src/video/sce/SDL_scekeyboard.c | 437 ++++++++++++++++++++++++++++++++
+ src/video/sce/SDL_scekeyboard.h |  40 +++
+ src/video/sce/SDL_sceopengles.c | 178 +++++++++++++
+ src/video/sce/SDL_sceremote.c   | 179 +++++++++++++
+ src/video/sce/SDL_sceremote.h   |  30 +++
+ src/video/sce/SDL_scevideo.c    | 197 ++++++++++++++
+ src/video/sce/SDL_scevideo.h    |  63 +++++
+ src/video/sce/SDL_scevulkan.c   | 210 +++++++++++++++
+ src/video/sce/SDL_scevulkan.h   |  42 +++
+ 9 files changed, 1376 insertions(+)
  create mode 100644 src/video/sce/SDL_scekeyboard.c
  create mode 100644 src/video/sce/SDL_scekeyboard.h
  create mode 100644 src/video/sce/SDL_sceopengles.c
@@ -27,13 +27,13 @@ Subject: [PATCH 4/4] ps4, ps5: a video driver on Mesa: OpenGL, OpenGL ES and
 
 diff --git a/src/video/sce/SDL_scekeyboard.c b/src/video/sce/SDL_scekeyboard.c
 new file mode 100644
-index 0000000000..f9fb6961af
+index 0000000..36585d8
 --- /dev/null
 +++ b/src/video/sce/SDL_scekeyboard.c
-@@ -0,0 +1,440 @@
+@@ -0,0 +1,437 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -51,17 +51,15 @@ index 0000000000..f9fb6961af
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifdef SDL_VIDEO_DRIVER_SCE
 +
 +/* Keyboards (libSceKeyboard), and the on-screen keyboard of the system (libSceImeDialog) */
 +
-+#include "SDL_events.h"
 +#include "../../events/SDL_keyboard_c.h"
 +#include "../../core/sce/SDL_sce.h"
 +
-+#include "SDL_loadso.h"
 +#include "SDL_scekeyboard.h"
 +
 +/* libSceKeyboard */
@@ -92,7 +90,7 @@ index 0000000000..f9fb6961af
 +extern int sceKeyboardClose(int handle);
 +extern int sceKeyboardReadState(int handle, SCE_KeyboardData *data);
 +
-+#ifdef __PS5__
++#ifdef SDL_PLATFORM_PS5
 +static const Uint64 keyboard_param[8];
 +#define SCE_KEYBOARD_PARAM keyboard_param
 +#else
@@ -100,7 +98,7 @@ index 0000000000..f9fb6961af
 +#endif
 +
 +static int keyboard_handle = -1;
-+static Uint8 keyboard_keys[SDL_NUM_SCANCODES];
++static Uint8 keyboard_keys[SDL_SCANCODE_COUNT];
 +static Uint32 keyboard_modifiers;
 +static Uint32 keyboard_locks;
 +
@@ -110,13 +108,13 @@ index 0000000000..f9fb6961af
 +    SDL_SCANCODE_RCTRL, SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RALT, SDL_SCANCODE_RGUI
 +};
 +
-+int SCE_Keyboard_Init(void)
++bool SCE_Keyboard_Init(void)
 +{
 +    int user_id;
 +    int err;
 +
 +    if (keyboard_handle >= 0) {
-+        return 0;
++        return true;
 +    }
 +
 +    SDL_zeroa(keyboard_keys);
@@ -138,12 +136,13 @@ index 0000000000..f9fb6961af
 +        return SDL_SetError("sceKeyboardOpen: 0x%08x", (unsigned)err);
 +    }
 +    keyboard_handle = err;
++    SCE_Keyboard_PumpEvents(); /* finds out if a keyboard is connected */
 +
-+    return 0;
++    return true;
 +}
 +
 +/* The text a key gives on a US keyboard, or 0 for none. */
-+static char SCE_Keyboard_KeyText(SDL_Scancode scancode, SDL_bool shift, SDL_bool caps, SDL_bool num)
++static char SCE_Keyboard_KeyText(SDL_Scancode scancode, bool shift, bool caps, bool num)
 +{
 +    static const char shifted_digits[] = "!@#$%^&*()";
 +    static const struct
@@ -199,30 +198,29 @@ index 0000000000..f9fb6961af
 +
 +static void SCE_Keyboard_SetKeys(const Uint8 *keys, Uint32 modifiers)
 +{
-+    const SDL_bool shift = (modifiers & 0x22) ? SDL_TRUE : SDL_FALSE;
-+    const SDL_bool ctrl_alt_gui = (modifiers & 0xdd) ? SDL_TRUE : SDL_FALSE;
-+    const SDL_bool caps = (keyboard_locks & SCE_KEYBOARD_LOCK_CAPS) ? SDL_TRUE : SDL_FALSE;
-+    const SDL_bool num = (keyboard_locks & SCE_KEYBOARD_LOCK_NUM) ? SDL_TRUE : SDL_FALSE;
++    const bool shift = (modifiers & 0x22) != 0;
++    const bool ctrl_alt_gui = (modifiers & 0xdd) != 0;
++    const bool caps = (keyboard_locks & SCE_KEYBOARD_LOCK_CAPS) != 0;
++    const bool num = (keyboard_locks & SCE_KEYBOARD_LOCK_NUM) != 0;
 +    Uint32 changed = keyboard_modifiers ^ modifiers;
 +    char text[2];
 +    int i;
 +
 +    for (i = 0; i < 8; i++) {
 +        if (changed & (1u << i)) {
-+            SDL_SendKeyboardKey((modifiers & (1u << i)) ? SDL_PRESSED : SDL_RELEASED,
-+                                modifier_scancodes[i]);
++            SDL_SendKeyboardKey(0, SDL_DEFAULT_KEYBOARD_ID, 0, modifier_scancodes[i], (modifiers & (1u << i)) != 0);
 +        }
 +    }
 +    keyboard_modifiers = modifiers;
 +
-+    for (i = 0; i < SDL_NUM_SCANCODES; i++) {
++    for (i = 0; i < SDL_SCANCODE_COUNT; i++) {
 +        if (keys[i] == keyboard_keys[i]) {
 +            continue;
 +        }
 +        keyboard_keys[i] = keys[i];
-+        SDL_SendKeyboardKey(keys[i] ? SDL_PRESSED : SDL_RELEASED, (SDL_Scancode)i);
++        SDL_SendKeyboardKey(0, SDL_DEFAULT_KEYBOARD_ID, 0, (SDL_Scancode)i, keys[i] != 0);
 +
-+        if (keys[i] && !ctrl_alt_gui && SDL_IsTextInputActive()) {
++        if (keys[i] && !ctrl_alt_gui) {
 +            text[0] = SCE_Keyboard_KeyText((SDL_Scancode)i, shift, caps, num);
 +            text[1] = '\0';
 +            if (text[0]) {
@@ -234,7 +232,7 @@ index 0000000000..f9fb6961af
 +
 +void SCE_Keyboard_PumpEvents(void)
 +{
-+    Uint8 keys[SDL_NUM_SCANCODES];
++    Uint8 keys[SDL_SCANCODE_COUNT];
 +    SCE_KeyboardData data;
 +    Uint32 modifiers = 0;
 +    int i;
@@ -248,11 +246,14 @@ index 0000000000..f9fb6961af
 +
 +    /* On a read error or with no keyboard, everything is let go of. */
 +    if (sceKeyboardReadState(keyboard_handle, &data) == 0 && data.connected) {
-+        int length = SDL_clamp(data.length, 0, SCE_KEYBOARD_MAX_KEYCODES);
++        const int length = SDL_clamp(data.length, 0, SCE_KEYBOARD_MAX_KEYCODES);
++
++        /* SDL opens the on-screen keyboard only if it knows of no other one */
++        SDL_AddKeyboard(SDL_DEFAULT_KEYBOARD_ID, NULL);
 +
 +        for (i = 0; i < length; i++) {
 +            /* 1 to 3 are errors, and the modifiers have their own bits */
-+            if (data.keycodes[i] > 3 && data.keycodes[i] < SDL_NUM_SCANCODES &&
++            if (data.keycodes[i] > 3 && data.keycodes[i] < SDL_SCANCODE_COUNT &&
 +                (data.keycodes[i] < SDL_SCANCODE_LCTRL || data.keycodes[i] > SDL_SCANCODE_RGUI)) {
 +                keys[data.keycodes[i]] = 1;
 +            }
@@ -261,10 +262,12 @@ index 0000000000..f9fb6961af
 +
 +        if (data.locks != keyboard_locks) {
 +            keyboard_locks = data.locks;
-+            SDL_ToggleModState(KMOD_NUM, (keyboard_locks & SCE_KEYBOARD_LOCK_NUM) ? SDL_TRUE : SDL_FALSE);
-+            SDL_ToggleModState(KMOD_CAPS, (keyboard_locks & SCE_KEYBOARD_LOCK_CAPS) ? SDL_TRUE : SDL_FALSE);
-+            SDL_ToggleModState(KMOD_SCROLL, (keyboard_locks & SCE_KEYBOARD_LOCK_SCROLL) ? SDL_TRUE : SDL_FALSE);
++            SDL_ToggleModState(SDL_KMOD_NUM, (keyboard_locks & SCE_KEYBOARD_LOCK_NUM) != 0);
++            SDL_ToggleModState(SDL_KMOD_CAPS, (keyboard_locks & SCE_KEYBOARD_LOCK_CAPS) != 0);
++            SDL_ToggleModState(SDL_KMOD_SCROLL, (keyboard_locks & SCE_KEYBOARD_LOCK_SCROLL) != 0);
 +        }
++    } else {
++        SDL_RemoveKeyboard(SDL_DEFAULT_KEYBOARD_ID);
 +    }
 +
 +    SCE_Keyboard_SetKeys(keys, modifiers);
@@ -335,11 +338,11 @@ index 0000000000..f9fb6961af
 +extern int sceImeDialogGetResult(SCE_ImeDialogResult *result);
 +extern int sceImeDialogTerm(void);
 +
-+static SDL_bool ime_dialog_shown = SDL_FALSE;
++static bool ime_dialog_shown = false;
 +static Uint16 ime_dialog_text[SCE_IME_DIALOG_MAX_TEXT_LENGTH + 1];
 +static Uint16 ime_dialog_title[1];
 +
-+#ifdef __PS4__
++#ifdef SDL_PLATFORM_PS4
 +/* libSceSysmodule */
 +#define SCE_SYSMODULE_INTERNAL_COMMON_DIALOG 0x80000018
 +extern int sceSysmoduleLoadModuleInternal(Uint32 id);
@@ -347,7 +350,7 @@ index 0000000000..f9fb6961af
 +/* Loaded when needed, as linking it crashes programs that are not applications */
 +static void SCE_CommonDialog_Init(void)
 +{
-+    static void *module = NULL;
++    static SDL_SharedObject *module = NULL;
 +    int (*init)(void);
 +
 +    if (module || sceSysmoduleLoadModuleInternal(SCE_SYSMODULE_INTERNAL_COMMON_DIALOG) < 0) {
@@ -398,7 +401,7 @@ index 0000000000..f9fb6961af
 +        if (sceImeDialogGetResult(&result) == 0 &&
 +            result.endstatus == SCE_IME_DIALOG_END_STATUS_OK) {
 +            SCE_ImeDialog_SendText();
-+            SDL_SendKeyboardKeyAutoRelease(SDL_SCANCODE_RETURN);
++            SDL_SendKeyboardKeyAutoRelease(0, SDL_SCANCODE_RETURN);
 +        }
 +        break;
 +
@@ -406,24 +409,24 @@ index 0000000000..f9fb6961af
 +        break;
 +    }
 +
-+    sceImeDialogTerm();
-+    ime_dialog_shown = SDL_FALSE;
++    SCE_ImeDialog_Quit();
 +}
 +
 +void SCE_ImeDialog_Quit(void)
 +{
 +    if (ime_dialog_shown) {
 +        sceImeDialogTerm();
-+        ime_dialog_shown = SDL_FALSE;
++        ime_dialog_shown = false;
++        SDL_SendScreenKeyboardHidden();
 +    }
 +}
 +
-+SDL_bool SCE_HasScreenKeyboardSupport(_THIS)
++bool SCE_HasScreenKeyboardSupport(SDL_VideoDevice *_this)
 +{
-+    return SDL_TRUE;
++    return true;
 +}
 +
-+void SCE_ShowScreenKeyboard(_THIS, SDL_Window *window)
++void SCE_ShowScreenKeyboard(SDL_VideoDevice *_this, SDL_Window *window, SDL_PropertiesID props)
 +{
 +    SCE_ImeDialogParam param;
 +    int err;
@@ -431,7 +434,7 @@ index 0000000000..f9fb6961af
 +    if (ime_dialog_shown) {
 +        return;
 +    }
-+#ifdef __PS4__
++#ifdef SDL_PLATFORM_PS4
 +    SCE_CommonDialog_Init();
 +#endif
 +
@@ -443,7 +446,7 @@ index 0000000000..f9fb6961af
 +    param.maxTextLength = SCE_IME_DIALOG_MAX_TEXT_LENGTH;
 +    param.inputTextBuffer = ime_dialog_text;
 +    param.title = ime_dialog_title;
-+#ifdef __PS4__
++#ifdef SDL_PLATFORM_PS4
 +    param.posx = SCE_IME_DIALOG_POS_X;
 +    param.posy = SCE_IME_DIALOG_POS_Y;
 +    param.horizontalAlignment = SCE_IME_HALIGN_CENTER;
@@ -455,31 +458,25 @@ index 0000000000..f9fb6961af
 +        SDL_SetError("sceImeDialogInit: 0x%08x", (unsigned)err);
 +        return;
 +    }
-+    ime_dialog_shown = SDL_TRUE;
++    ime_dialog_shown = true;
++    SDL_SendScreenKeyboardShown();
 +}
 +
-+void SCE_HideScreenKeyboard(_THIS, SDL_Window *window)
++void SCE_HideScreenKeyboard(SDL_VideoDevice *_this, SDL_Window *window)
 +{
 +    SCE_ImeDialog_Quit();
 +}
 +
-+SDL_bool SCE_IsScreenKeyboardShown(_THIS, SDL_Window *window)
-+{
-+    return ime_dialog_shown;
-+}
-+
 +#endif /* SDL_VIDEO_DRIVER_SCE */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_scekeyboard.h b/src/video/sce/SDL_scekeyboard.h
 new file mode 100644
-index 0000000000..fc103b9e64
+index 0000000..1749121
 --- /dev/null
 +++ b/src/video/sce/SDL_scekeyboard.h
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,40 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -497,7 +494,7 @@ index 0000000000..fc103b9e64
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifndef SDL_scekeyboard_h_
 +#define SDL_scekeyboard_h_
@@ -505,30 +502,27 @@ index 0000000000..fc103b9e64
 +#include "../SDL_sysvideo.h"
 +
 +/* A USB or Bluetooth keyboard (libSceKeyboard) */
-+extern int SCE_Keyboard_Init(void);
++extern bool SCE_Keyboard_Init(void);
 +extern void SCE_Keyboard_PumpEvents(void);
 +extern void SCE_Keyboard_Quit(void);
 +
 +/* The on-screen keyboard (libSceImeDialog) */
 +extern void SCE_ImeDialog_PumpEvents(void);
 +extern void SCE_ImeDialog_Quit(void);
-+extern SDL_bool SCE_HasScreenKeyboardSupport(_THIS);
-+extern void SCE_ShowScreenKeyboard(_THIS, SDL_Window *window);
-+extern void SCE_HideScreenKeyboard(_THIS, SDL_Window *window);
-+extern SDL_bool SCE_IsScreenKeyboardShown(_THIS, SDL_Window *window);
++extern bool SCE_HasScreenKeyboardSupport(SDL_VideoDevice *_this);
++extern void SCE_ShowScreenKeyboard(SDL_VideoDevice *_this, SDL_Window *window, SDL_PropertiesID props);
++extern void SCE_HideScreenKeyboard(SDL_VideoDevice *_this, SDL_Window *window);
 +
 +#endif /* SDL_scekeyboard_h_ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_sceopengles.c b/src/video/sce/SDL_sceopengles.c
 new file mode 100644
-index 0000000000..374e5b1dd5
+index 0000000..006bac4
 --- /dev/null
 +++ b/src/video/sce/SDL_sceopengles.c
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,178 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -546,12 +540,10 @@ index 0000000000..374e5b1dd5
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#if defined(SDL_VIDEO_DRIVER_SCE) && defined(SDL_VIDEO_OPENGL_EGL)
 +
-+#include "SDL_hints.h"
-+#include "SDL_log.h"
 +#include "../../core/sce/SDL_sce.h"
 +#include "SDL_scevideo.h"
 +
@@ -559,13 +551,13 @@ index 0000000000..374e5b1dd5
 +
 +#define SCE_EGL_NATIVE_WINDOW ((NativeWindowType)1)
 +
-+int SCE_GLES_LoadLibrary(_THIS, const char *path)
++bool SCE_GLES_LoadLibrary(SDL_VideoDevice *_this, const char *path)
 +{
 +    return SDL_EGL_LoadLibrary(_this, path, EGL_DEFAULT_DISPLAY, 0);
 +}
 +
 +/* Mesa stays loaded, as it registers exit handlers and keeps VideoOut */
-+void SCE_GLES_UnloadLibrary(_THIS)
++void SCE_GLES_UnloadLibrary(SDL_VideoDevice *_this)
 +{
 +    if (_this->egl_data) {
 +        _this->egl_data->egl_dll_handle = NULL;
@@ -575,21 +567,21 @@ index 0000000000..374e5b1dd5
 +}
 +
 +/* Whether the chosen config has 10 bits per component and EGL can show it in HDR10. */
-+static SDL_bool SCE_GLES_CanHDR(_THIS)
++static bool SCE_GLES_CanHDR(SDL_VideoDevice *_this)
 +{
 +    EGLint red = 0, green = 0, blue = 0;
 +
 +    if (!SDL_EGL_HasExtension(_this, SDL_EGL_DISPLAY_EXTENSION, "EGL_EXT_gl_colorspace_bt2020_pq")) {
-+        return SDL_FALSE;
++        return false;
 +    }
 +    _this->egl_data->eglGetConfigAttrib(_this->egl_data->egl_display, _this->egl_data->egl_config, EGL_RED_SIZE, &red);
 +    _this->egl_data->eglGetConfigAttrib(_this->egl_data->egl_display, _this->egl_data->egl_config, EGL_GREEN_SIZE, &green);
 +    _this->egl_data->eglGetConfigAttrib(_this->egl_data->egl_display, _this->egl_data->egl_config, EGL_BLUE_SIZE, &blue);
-+    return (red == 10 && green == 10 && blue == 10) ? SDL_TRUE : SDL_FALSE;
++    return (red == 10 && green == 10 && blue == 10);
 +}
 +
 +/* A window surface in HDR10, or in SDR: sRGB when the program asked for it */
-+static EGLSurface SCE_GLES_CreateWindowSurface(_THIS, SDL_bool hdr)
++static EGLSurface SCE_GLES_CreateWindowSurface(SDL_VideoDevice *_this, bool hdr)
 +{
 +    EGLint attribs[5];
 +    int attr = 0;
@@ -598,7 +590,7 @@ index 0000000000..374e5b1dd5
 +    if (hdr) {
 +        attribs[attr++] = EGL_GL_COLORSPACE_KHR;
 +        attribs[attr++] = EGL_GL_COLORSPACE_BT2020_PQ_EXT;
-+    } else if (_this->gl_config.framebuffer_srgb_capable) {
++    } else if (_this->gl_config.framebuffer_srgb_capable > 0) {
 +        if (!SDL_EGL_HasExtension(_this, SDL_EGL_DISPLAY_EXTENSION, "EGL_KHR_gl_colorspace")) {
 +            SDL_SetError("EGL implementation does not support sRGB system framebuffers");
 +            return EGL_NO_SURFACE;
@@ -616,37 +608,37 @@ index 0000000000..374e5b1dd5
 +    return surface;
 +}
 +
-+int SCE_GLES_CreateSurface(_THIS, SDL_Window *window)
++bool SCE_GLES_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window)
 +{
-+    SDL_WindowData *data = (SDL_WindowData *)window->driverdata;
++    SDL_WindowData *data = (SDL_WindowData *)window->internal;
 +
-+    if (!_this->egl_data && SDL_GL_LoadLibrary(NULL) < 0) {
-+        return -1;
++    if (!_this->egl_data && !SDL_GL_LoadLibrary(NULL)) {
++        return false;
 +    }
-+    if (SDL_EGL_ChooseConfig(_this) != 0) {
-+        return -1;
++    if (!SDL_EGL_ChooseConfig(_this)) {
++        return false;
 +    }
 +
 +    data->can_hdr = SCE_GLES_CanHDR(_this);
-+    data->hdr = (data->can_hdr && SDL_GetHintBoolean(SDL_HINT_VIDEO_PS4_HDR, SDL_FALSE)) ? SDL_TRUE : SDL_FALSE;
++    data->hdr = (data->can_hdr && SDL_GetHintBoolean(SDL_HINT_VIDEO_PS4_HDR, false));
 +    data->egl_surface = SCE_GLES_CreateWindowSurface(_this, data->hdr);
 +    if (data->egl_surface == EGL_NO_SURFACE && data->hdr) {
 +        SDL_Log(SCE_NAME ": no HDR10 window surface, SDR instead: %s", SDL_GetError());
-+        data->hdr = SDL_FALSE;
-+        data->egl_surface = SCE_GLES_CreateWindowSurface(_this, SDL_FALSE);
++        data->hdr = false;
++        data->egl_surface = SCE_GLES_CreateWindowSurface(_this, false);
 +    }
 +    if (data->egl_surface == EGL_NO_SURFACE) {
 +        return SDL_SetError("Could not create the EGL window surface");
 +    }
-+    return 0;
++    return true;
 +}
 +
 +/* Makes the surface again in HDR10 or SDR, after destroying the old one as there is one swapchain */
-+static int SCE_GLES_RecreateSurface(_THIS, SDL_Window *window, SDL_bool hdr)
++static bool SCE_GLES_RecreateSurface(SDL_VideoDevice *_this, SDL_Window *window, bool hdr)
 +{
-+    SDL_WindowData *data = (SDL_WindowData *)window->driverdata;
++    SDL_WindowData *data = (SDL_WindowData *)window->internal;
 +    SDL_GLContext context = SDL_GL_GetCurrentContext();
-+    SDL_bool current = (SDL_GL_GetCurrentWindow() == window) ? SDL_TRUE : SDL_FALSE;
++    bool current = (SDL_GL_GetCurrentWindow() == window);
 +
 +    if (current) {
 +        _this->egl_data->eglMakeCurrent(_this->egl_data->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE,
@@ -666,18 +658,18 @@ index 0000000000..374e5b1dd5
 +    data->hdr = hdr;
 +
 +    if (current && context) {
-+        if (SDL_EGL_MakeCurrent(_this, data->egl_surface, context) < 0) {
-+            return -1;
++        if (!SDL_EGL_MakeCurrent(_this, data->egl_surface, context)) {
++            return false;
 +        }
 +        /* The swap interval belongs to the surface. */
 +        _this->egl_data->eglSwapInterval(_this->egl_data->egl_display, _this->egl_data->egl_swapinterval);
 +    }
-+    return 0;
++    return true;
 +}
 +
-+void SCE_GLES_DestroySurface(_THIS, SDL_Window *window)
++void SCE_GLES_DestroySurface(SDL_VideoDevice *_this, SDL_Window *window)
 +{
-+    SDL_WindowData *data = (SDL_WindowData *)window->driverdata;
++    SDL_WindowData *data = (SDL_WindowData *)window->internal;
 +
 +    if (data->egl_surface != EGL_NO_SURFACE) {
 +        SDL_EGL_MakeCurrent(_this, EGL_NO_SURFACE, NULL);
@@ -686,37 +678,35 @@ index 0000000000..374e5b1dd5
 +    }
 +}
 +
-+int SCE_GLES_SwapWindow(_THIS, SDL_Window *window)
++bool SCE_GLES_SwapWindow(SDL_VideoDevice *_this, SDL_Window *window)
 +{
-+    SDL_WindowData *data = (SDL_WindowData *)window->driverdata;
-+    SDL_bool hdr;
++    SDL_WindowData *data = (SDL_WindowData *)window->internal;
++    bool hdr;
 +
-+    if (SDL_EGL_SwapBuffers(_this, data->egl_surface) < 0) {
-+        return -1;
++    if (!SDL_EGL_SwapBuffers(_this, data->egl_surface)) {
++        return false;
 +    }
 +
-+    hdr = (data->can_hdr && SDL_GetHintBoolean(SDL_HINT_VIDEO_PS4_HDR, SDL_FALSE)) ? SDL_TRUE : SDL_FALSE;
++    hdr = (data->can_hdr && SDL_GetHintBoolean(SDL_HINT_VIDEO_PS4_HDR, false));
 +    if (hdr != data->hdr) {
 +        return SCE_GLES_RecreateSurface(_this, window, hdr);
 +    }
-+    return 0;
++    return true;
 +}
 +
 +SDL_EGL_CreateContext_impl(SCE)
 +SDL_EGL_MakeCurrent_impl(SCE)
 +
 +#endif /* SDL_VIDEO_DRIVER_SCE && SDL_VIDEO_OPENGL_EGL */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_sceremote.c b/src/video/sce/SDL_sceremote.c
 new file mode 100644
-index 0000000000..f95ee17728
+index 0000000..35021d1
 --- /dev/null
 +++ b/src/video/sce/SDL_sceremote.c
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,179 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -734,13 +724,12 @@ index 0000000000..f95ee17728
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifdef SDL_VIDEO_DRIVER_SCE
 +
 +/* The remote of a TV (HDMI-CEC) or a media remote, as keys: buttons of libScePad, or a CEC key code */
 +
-+#include "SDL_events.h"
 +#include "../../events/SDL_keyboard_c.h"
 +#include "../../core/sce/SDL_sce.h"
 +#include "../../joystick/sce/SDL_scejoystick.h"
@@ -778,12 +767,12 @@ index 0000000000..f95ee17728
 +    SDL_SCANCODE_UNKNOWN,           /* 17 */
 +    SDL_SCANCODE_MENU,
 +    SDL_SCANCODE_UNKNOWN,           /* 19 */
-+    SDL_SCANCODE_AUDIOPREV,
-+    SDL_SCANCODE_AUDIONEXT,
-+    SDL_SCANCODE_AUDIOPLAY,
-+    SDL_SCANCODE_AUDIOREWIND,
-+    SDL_SCANCODE_AUDIOFASTFORWARD,
-+    SDL_SCANCODE_AUDIOSTOP,
++    SDL_SCANCODE_MEDIA_PREVIOUS_TRACK,
++    SDL_SCANCODE_MEDIA_NEXT_TRACK,
++    SDL_SCANCODE_MEDIA_PLAY,
++    SDL_SCANCODE_MEDIA_REWIND,
++    SDL_SCANCODE_MEDIA_FAST_FORWARD,
++    SDL_SCANCODE_MEDIA_STOP,
 +    SDL_SCANCODE_PAUSE,             /* "pause" */
 +    SDL_SCANCODE_APPLICATION,       /* context menu */
 +    SDL_SCANCODE_UNKNOWN,           /* 28 */
@@ -810,32 +799,31 @@ index 0000000000..f95ee17728
 +#define SCE_REMOTE_KEY_CODE(pad) ((pad)->deviceUniqueData[0])
 +
 +static int remote_handle = -1;
-+static Uint8 remote_keys[SDL_NUM_SCANCODES];
++static Uint8 remote_keys[SDL_SCANCODE_COUNT];
 +
 +static void SCE_Remote_SetKeys(const Uint8 *keys)
 +{
 +    int i;
 +
-+    for (i = 0; i < SDL_NUM_SCANCODES; i++) {
++    for (i = 0; i < SDL_SCANCODE_COUNT; i++) {
 +        if (keys[i] != remote_keys[i]) {
 +            remote_keys[i] = keys[i];
-+            SDL_SendVirtualKeyboardKey(keys[i] ? SDL_PRESSED : SDL_RELEASED,
-+                                       (SDL_Scancode)i);
++            SDL_SendKeyboardKey(0, SDL_GLOBAL_KEYBOARD_ID, 0, (SDL_Scancode)i, keys[i] != 0);
 +        }
 +    }
 +}
 +
-+int SCE_Remote_Init(void)
++bool SCE_Remote_Init(void)
 +{
 +    int handle;
 +
 +    if (remote_handle >= 0) {
-+        return 0;
++        return true;
 +    }
 +    SDL_zeroa(remote_keys);
 +
-+    if (SCE_InitPad() < 0) {
-+        return -1;
++    if (!SCE_InitPad()) {
++        return false;
 +    }
 +
 +    handle = scePadOpen(SCE_USER_ID_SYSTEM, SCE_PAD_PORT_TYPE_REMOTE_CONTROL, 0, NULL);
@@ -847,12 +835,12 @@ index 0000000000..f95ee17728
 +    }
 +    remote_handle = handle;
 +
-+    return 0;
++    return true;
 +}
 +
 +void SCE_Remote_PumpEvents(void)
 +{
-+    Uint8 keys[SDL_NUM_SCANCODES];
++    Uint8 keys[SDL_SCANCODE_COUNT];
 +    SCE_PadData pad;
 +    Uint8 code;
 +    int i;
@@ -883,7 +871,7 @@ index 0000000000..f95ee17728
 +
 +void SCE_Remote_Quit(void)
 +{
-+    Uint8 keys[SDL_NUM_SCANCODES];
++    Uint8 keys[SDL_SCANCODE_COUNT];
 +
 +    SDL_zeroa(keys);
 +    SCE_Remote_SetKeys(keys);
@@ -895,17 +883,15 @@ index 0000000000..f95ee17728
 +}
 +
 +#endif /* SDL_VIDEO_DRIVER_SCE */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_sceremote.h b/src/video/sce/SDL_sceremote.h
 new file mode 100644
-index 0000000000..ca35ff06c1
+index 0000000..1a678ce
 --- /dev/null
 +++ b/src/video/sce/SDL_sceremote.h
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,30 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -923,27 +909,25 @@ index 0000000000..ca35ff06c1
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifndef SDL_sceremote_h_
 +#define SDL_sceremote_h_
 +
-+extern int SCE_Remote_Init(void);
++extern bool SCE_Remote_Init(void);
 +extern void SCE_Remote_PumpEvents(void);
 +extern void SCE_Remote_Quit(void);
 +
 +#endif /* SDL_sceremote_h_ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_scevideo.c b/src/video/sce/SDL_scevideo.c
 new file mode 100644
-index 0000000000..76114a23e7
+index 0000000..4e839aa
 --- /dev/null
 +++ b/src/video/sce/SDL_scevideo.c
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,197 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -961,27 +945,27 @@ index 0000000000..76114a23e7
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifdef SDL_VIDEO_DRIVER_SCE
 +
 +/* The only window is the screen, drawn on by the GPU through Mesa: OpenGL, OpenGL ES and Vulkan */
 +
++#include "SDL_scevulkan.h"
++
 +#include "../../events/SDL_keyboard_c.h"
 +#include "../../events/SDL_mouse_c.h"
-+#include "../../events/SDL_windowevents_c.h"
 +#include "../../core/sce/SDL_sce.h"
 +
 +#include "SDL_scevideo.h"
 +#include "SDL_scekeyboard.h"
 +#include "SDL_sceremote.h"
-+#include "SDL_scevulkan.h"
 +
 +/* The size of the mode that Mesa shows */
 +static int sce_display_w = SCE_DISPLAY_WIDTH;
 +static int sce_display_h = SCE_DISPLAY_HEIGHT;
 +
-+static int SCE_VideoInit(_THIS)
++static bool SCE_VideoInit(SDL_VideoDevice *_this)
 +{
 +    SDL_DisplayMode mode;
 +
@@ -989,7 +973,7 @@ index 0000000000..76114a23e7
 +    sceSystemServiceHideSplashScreen();
 +
 +    /* The PS4 shows 1080p or 4K, and Mesa decides which */
-+#if defined(SDL_VIDEO_VULKAN) && defined(__PS4__)
++#if defined(SDL_VIDEO_VULKAN) && defined(SDL_PLATFORM_PS4)
 +    if (!SCE_Vulkan_GetDisplaySize(&sce_display_w, &sce_display_h)) {
 +        SDL_LogDebug(SDL_LOG_CATEGORY_VIDEO, SCE_DRIVER_NAME ": display size unknown, assuming %dx%d",
 +                     SCE_DISPLAY_WIDTH, SCE_DISPLAY_HEIGHT);
@@ -1002,91 +986,65 @@ index 0000000000..76114a23e7
 +    mode.h = sce_display_h;
 +    mode.refresh_rate = SCE_DISPLAY_REFRESH_RATE;
 +
-+    if (SDL_AddBasicVideoDisplay(&mode) < 0) {
-+        return -1;
++    if (SDL_AddBasicVideoDisplay(&mode) == 0) {
++        return false;
 +    }
 +
 +    /* Neither a keyboard nor a remote needs to be there */
-+    if (SCE_Keyboard_Init() < 0) {
++    if (!SCE_Keyboard_Init()) {
 +        SDL_LogDebug(SDL_LOG_CATEGORY_VIDEO, SCE_DRIVER_NAME ": no keyboard: %s", SDL_GetError());
 +    }
-+    if (SCE_Remote_Init() < 0) {
++    if (!SCE_Remote_Init()) {
 +        SDL_LogDebug(SDL_LOG_CATEGORY_VIDEO, SCE_DRIVER_NAME ": no remote: %s", SDL_GetError());
 +    }
 +    SDL_ClearError();
 +
-+    return 0;
++    return true;
 +}
 +
-+static void SCE_VideoQuit(_THIS)
++static void SCE_VideoQuit(SDL_VideoDevice *_this)
 +{
 +    SCE_ImeDialog_Quit();
 +    SCE_Remote_Quit();
 +    SCE_Keyboard_Quit();
 +}
 +
-+static void SCE_GetDisplayModes(_THIS, SDL_VideoDisplay *display)
-+{
-+    SDL_AddDisplayMode(display, &display->desktop_mode);
-+}
-+
-+static int SCE_SetDisplayMode(_THIS, SDL_VideoDisplay *display, SDL_DisplayMode *mode)
-+{
-+    return 0;
-+}
-+
-+/* Whatever size a program asks for, its window is the screen. */
-+static void SCE_FillScreen(SDL_Window *window)
-+{
-+    window->x = 0;
-+    window->y = 0;
-+    SDL_SendWindowEvent(window, SDL_WINDOWEVENT_RESIZED,
-+                        sce_display_w, sce_display_h);
-+}
-+
-+static int SCE_CreateWindow(_THIS, SDL_Window *window)
++static bool SCE_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_PropertiesID create_props)
 +{
 +    SDL_WindowData *data;
 +
 +    data = (SDL_WindowData *)SDL_calloc(1, sizeof(SDL_WindowData));
 +    if (!data) {
-+        return SDL_OutOfMemory();
++        return false;
 +    }
-+    window->driverdata = data;
++    window->internal = data;
 +
 +#ifdef SDL_VIDEO_OPENGL_EGL
 +    data->egl_surface = EGL_NO_SURFACE;
 +    if (window->flags & SDL_WINDOW_OPENGL) {
-+        if (SCE_GLES_CreateSurface(_this, window) < 0) {
++        if (!SCE_GLES_CreateSurface(_this, window)) {
 +            SDL_free(data);
-+            window->driverdata = NULL;
-+            return -1;
++            window->internal = NULL;
++            return false;
 +        }
 +    }
 +#endif
 +
-+    SCE_FillScreen(window);
 +    SDL_SetMouseFocus(window);
 +    SDL_SetKeyboardFocus(window);
 +
-+    return 0;
++    return true;
 +}
 +
-+static void SCE_SetWindowSize(_THIS, SDL_Window *window)
++static SDL_FullscreenResult SCE_SetWindowFullscreen(SDL_VideoDevice *_this, SDL_Window *window,
++                                                    SDL_VideoDisplay *display, SDL_FullscreenOp fullscreen)
 +{
-+    SCE_FillScreen(window);
++    return SDL_FULLSCREEN_SUCCEEDED;
 +}
 +
-+static void SCE_SetWindowFullscreen(_THIS, SDL_Window *window,
-+                                    SDL_VideoDisplay *display,
-+                                    SDL_bool fullscreen)
++static void SCE_DestroyWindow(SDL_VideoDevice *_this, SDL_Window *window)
 +{
-+    SCE_FillScreen(window);
-+}
-+
-+static void SCE_DestroyWindow(_THIS, SDL_Window *window)
-+{
-+    if (!window->driverdata) {
++    if (!window->internal) {
 +        return;
 +    }
 +
@@ -1094,11 +1052,11 @@ index 0000000000..76114a23e7
 +    SCE_GLES_DestroySurface(_this, window);
 +#endif
 +
-+    SDL_free(window->driverdata);
-+    window->driverdata = NULL;
++    SDL_free(window->internal);
++    window->internal = NULL;
 +}
 +
-+static void SCE_PumpEvents(_THIS)
++static void SCE_PumpEvents(SDL_VideoDevice *_this)
 +{
 +    SCE_Keyboard_PumpEvents();
 +    SCE_ImeDialog_PumpEvents();
@@ -1116,35 +1074,30 @@ index 0000000000..76114a23e7
 +
 +    device = (SDL_VideoDevice *)SDL_calloc(1, sizeof(SDL_VideoDevice));
 +    if (!device) {
-+        SDL_OutOfMemory();
 +        return NULL;
 +    }
 +
 +    device->VideoInit = SCE_VideoInit;
 +    device->VideoQuit = SCE_VideoQuit;
-+    device->GetDisplayModes = SCE_GetDisplayModes;
-+    device->SetDisplayMode = SCE_SetDisplayMode;
 +    device->PumpEvents = SCE_PumpEvents;
 +    device->CreateSDLWindow = SCE_CreateWindow;
-+    device->SetWindowSize = SCE_SetWindowSize;
 +    device->SetWindowFullscreen = SCE_SetWindowFullscreen;
 +    device->DestroyWindow = SCE_DestroyWindow;
 +    device->HasScreenKeyboardSupport = SCE_HasScreenKeyboardSupport;
 +    device->ShowScreenKeyboard = SCE_ShowScreenKeyboard;
 +    device->HideScreenKeyboard = SCE_HideScreenKeyboard;
-+    device->IsScreenKeyboardShown = SCE_IsScreenKeyboardShown;
 +    device->free = SCE_DeleteDevice;
 +
 +#ifdef SDL_VIDEO_OPENGL_EGL
 +    device->GL_LoadLibrary = SCE_GLES_LoadLibrary;
-+    device->GL_GetProcAddress = SDL_EGL_GetProcAddress;
++    device->GL_GetProcAddress = SDL_EGL_GetProcAddressInternal;
 +    device->GL_UnloadLibrary = SCE_GLES_UnloadLibrary;
 +    device->GL_CreateContext = SCE_GLES_CreateContext;
 +    device->GL_MakeCurrent = SCE_GLES_MakeCurrent;
 +    device->GL_SetSwapInterval = SDL_EGL_SetSwapInterval;
 +    device->GL_GetSwapInterval = SDL_EGL_GetSwapInterval;
 +    device->GL_SwapWindow = SCE_GLES_SwapWindow;
-+    device->GL_DeleteContext = SDL_EGL_DeleteContext;
++    device->GL_DestroyContext = SDL_EGL_DestroyContext;
 +#endif
 +
 +#ifdef SDL_VIDEO_VULKAN
@@ -1152,11 +1105,11 @@ index 0000000000..76114a23e7
 +    device->Vulkan_UnloadLibrary = SCE_Vulkan_UnloadLibrary;
 +    device->Vulkan_GetInstanceExtensions = SCE_Vulkan_GetInstanceExtensions;
 +    device->Vulkan_CreateSurface = SCE_Vulkan_CreateSurface;
++    device->Vulkan_DestroySurface = SCE_Vulkan_DestroySurface;
 +#endif
 +
-+    /* One display, in one mode, which every window fills. */
-+    device->quirk_flags = VIDEO_DEVICE_QUIRK_FULLSCREEN_ONLY |
-+                          VIDEO_DEVICE_QUIRK_DISABLE_DISPLAY_MODE_SWITCHING;
++    /* Whatever size a program asks for, its window is the screen. */
++    device->device_caps = VIDEO_DEVICE_CAPS_FULLSCREEN_ONLY;
 +
 +    return device;
 +}
@@ -1164,21 +1117,20 @@ index 0000000000..76114a23e7
 +VideoBootStrap SCE_bootstrap = {
 +    SCE_DRIVER_NAME, "Sony " SCE_NAME " Video Driver",
 +    SCE_CreateDevice,
-+    NULL /* no ShowMessageBox implementation */
++    NULL, /* no ShowMessageBox implementation */
++    false
 +};
 +
 +#endif /* SDL_VIDEO_DRIVER_SCE */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_scevideo.h b/src/video/sce/SDL_scevideo.h
 new file mode 100644
-index 0000000000..ce1e14af9d
+index 0000000..b2988ef
 --- /dev/null
 +++ b/src/video/sce/SDL_scevideo.h
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,63 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -1196,7 +1148,7 @@ index 0000000000..ce1e14af9d
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifndef SDL_scevideo_h_
 +#define SDL_scevideo_h_
@@ -1208,7 +1160,7 @@ index 0000000000..ce1e14af9d
 +#endif
 +
 +/* The display has one mode, and on the PS4 this size is used when Mesa does not say */
-+#ifdef __PS5__
++#ifdef SDL_PLATFORM_PS5
 +#define SCE_DISPLAY_WIDTH  3840
 +#define SCE_DISPLAY_HEIGHT 2160
 +#define SCE_DISPLAY_FORMAT SDL_PIXELFORMAT_ABGR8888
@@ -1219,37 +1171,35 @@ index 0000000000..ce1e14af9d
 +#endif
 +#define SCE_DISPLAY_REFRESH_RATE 60
 +
-+typedef struct SDL_WindowData
++struct SDL_WindowData
 +{
 +#ifdef SDL_VIDEO_OPENGL_EGL
 +    EGLSurface egl_surface;
-+    SDL_bool hdr;     /* the surface is in HDR10 */
-+    SDL_bool can_hdr; /* the config and the display can show HDR10 */
++    bool hdr;     /* the surface is in HDR10 */
++    bool can_hdr; /* the config and the display can show HDR10 */
 +#endif
-+} SDL_WindowData;
++};
 +
 +#ifdef SDL_VIDEO_OPENGL_EGL
-+extern int SCE_GLES_LoadLibrary(_THIS, const char *path);
-+extern void SCE_GLES_UnloadLibrary(_THIS);
-+extern int SCE_GLES_CreateSurface(_THIS, SDL_Window *window);
-+extern void SCE_GLES_DestroySurface(_THIS, SDL_Window *window);
-+extern SDL_GLContext SCE_GLES_CreateContext(_THIS, SDL_Window *window);
-+extern int SCE_GLES_MakeCurrent(_THIS, SDL_Window *window, SDL_GLContext context);
-+extern int SCE_GLES_SwapWindow(_THIS, SDL_Window *window);
++extern bool SCE_GLES_LoadLibrary(SDL_VideoDevice *_this, const char *path);
++extern void SCE_GLES_UnloadLibrary(SDL_VideoDevice *_this);
++extern bool SCE_GLES_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window);
++extern void SCE_GLES_DestroySurface(SDL_VideoDevice *_this, SDL_Window *window);
++extern SDL_GLContext SCE_GLES_CreateContext(SDL_VideoDevice *_this, SDL_Window *window);
++extern bool SCE_GLES_MakeCurrent(SDL_VideoDevice *_this, SDL_Window *window, SDL_GLContext context);
++extern bool SCE_GLES_SwapWindow(SDL_VideoDevice *_this, SDL_Window *window);
 +#endif
 +
 +#endif /* SDL_scevideo_h_ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_scevulkan.c b/src/video/sce/SDL_scevulkan.c
 new file mode 100644
-index 0000000000..29c0171ce7
+index 0000000..a0c9c72
 --- /dev/null
 +++ b/src/video/sce/SDL_scevulkan.c
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,210 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -1267,23 +1217,22 @@ index 0000000000..29c0171ce7
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#if defined(SDL_VIDEO_VULKAN) && defined(SDL_VIDEO_DRIVER_SCE)
 +
 +/* The libvulkan.so.1 of Mesa (RADV, no loader), and a display plane surface of VK_KHR_display */
 +
-+#include "SDL_loadso.h"
 +#include "SDL_scevulkan.h"
 +
 +#define SCE_VULKAN_LIBRARY "libvulkan.so.1"
 +
-+int SCE_Vulkan_LoadLibrary(_THIS, const char *path)
++bool SCE_Vulkan_LoadLibrary(SDL_VideoDevice *_this, const char *path)
 +{
 +    VkExtensionProperties *extensions = NULL;
 +    Uint32 extension_count = 0;
-+    SDL_bool has_surface_extension = SDL_FALSE;
-+    SDL_bool has_display_extension = SDL_FALSE;
++    bool has_surface_extension = false;
++    bool has_display_extension = false;
 +    PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = NULL;
 +    Uint32 i;
 +
@@ -1292,7 +1241,7 @@ index 0000000000..29c0171ce7
 +    }
 +
 +    if (!path) {
-+        path = SDL_getenv("SDL_VULKAN_LIBRARY");
++        path = SDL_GetHint(SDL_HINT_VULKAN_LIBRARY);
 +    }
 +    if (!path) {
 +        path = SCE_VULKAN_LIBRARY;
@@ -1300,7 +1249,7 @@ index 0000000000..29c0171ce7
 +
 +    _this->vulkan_config.loader_handle = SDL_LoadObject(path);
 +    if (!_this->vulkan_config.loader_handle) {
-+        return -1;
++        return false;
 +    }
 +    SDL_strlcpy(_this->vulkan_config.loader_path, path,
 +                SDL_arraysize(_this->vulkan_config.loader_path));
@@ -1310,9 +1259,9 @@ index 0000000000..29c0171ce7
 +    if (!vkGetInstanceProcAddr) {
 +        goto fail;
 +    }
-+    _this->vulkan_config.vkGetInstanceProcAddr = (void *)vkGetInstanceProcAddr;
++    _this->vulkan_config.vkGetInstanceProcAddr = (SDL_FunctionPointer)vkGetInstanceProcAddr;
 +    _this->vulkan_config.vkEnumerateInstanceExtensionProperties =
-+        (void *)vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties");
++        (SDL_FunctionPointer)vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties");
 +    if (!_this->vulkan_config.vkEnumerateInstanceExtensionProperties) {
 +        goto fail;
 +    }
@@ -1325,9 +1274,9 @@ index 0000000000..29c0171ce7
 +    }
 +    for (i = 0; i < extension_count; i++) {
 +        if (SDL_strcmp(VK_KHR_SURFACE_EXTENSION_NAME, extensions[i].extensionName) == 0) {
-+            has_surface_extension = SDL_TRUE;
++            has_surface_extension = true;
 +        } else if (SDL_strcmp(VK_KHR_DISPLAY_EXTENSION_NAME, extensions[i].extensionName) == 0) {
-+            has_display_extension = SDL_TRUE;
++            has_display_extension = true;
 +        }
 +    }
 +    SDL_free(extensions);
@@ -1341,47 +1290,39 @@ index 0000000000..29c0171ce7
 +        goto fail;
 +    }
 +
-+    return 0;
++    return true;
 +
 +fail:
 +    SDL_UnloadObject(_this->vulkan_config.loader_handle);
 +    _this->vulkan_config.loader_handle = NULL;
-+    return -1;
++    return false;
 +}
 +
 +/* RADV stays loaded, as it registers exit handlers and keeps VideoOut */
-+void SCE_Vulkan_UnloadLibrary(_THIS)
++void SCE_Vulkan_UnloadLibrary(SDL_VideoDevice *_this)
 +{
 +    _this->vulkan_config.loader_handle = NULL;
 +    _this->vulkan_config.vkGetInstanceProcAddr = NULL;
 +    _this->vulkan_config.vkEnumerateInstanceExtensionProperties = NULL;
 +}
 +
-+SDL_bool SCE_Vulkan_GetInstanceExtensions(_THIS, SDL_Window *window,
-+                                          unsigned *count, const char **names)
-+{
-+    static const char *const extensions[] = {
-+        VK_KHR_SURFACE_EXTENSION_NAME,
-+        VK_KHR_DISPLAY_EXTENSION_NAME
-+    };
++static const char *const sce_vulkan_extensions[] = {
++    VK_KHR_SURFACE_EXTENSION_NAME,
++    VK_KHR_DISPLAY_EXTENSION_NAME
++};
 +
-+    if (!_this->vulkan_config.loader_handle) {
-+        SDL_SetError("Vulkan is not loaded");
-+        return SDL_FALSE;
++char const * const *SCE_Vulkan_GetInstanceExtensions(SDL_VideoDevice *_this, Uint32 *count)
++{
++    if (count) {
++        *count = SDL_arraysize(sce_vulkan_extensions);
 +    }
-+    return SDL_Vulkan_GetInstanceExtensions_Helper(count, names,
-+                                                   SDL_arraysize(extensions),
-+                                                   extensions);
++    return sce_vulkan_extensions;
 +}
 +
 +/* The size of the mode that Mesa chose, or false when Vulkan can not say */
-+SDL_bool SCE_Vulkan_GetDisplaySize(int *w, int *h)
++bool SCE_Vulkan_GetDisplaySize(int *w, int *h)
 +{
-+    static const char *const extensions[] = {
-+        VK_KHR_SURFACE_EXTENSION_NAME,
-+        VK_KHR_DISPLAY_EXTENSION_NAME
-+    };
-+    const char *path = SDL_getenv("SDL_VULKAN_LIBRARY");
++    const char *path = SDL_GetHint(SDL_HINT_VULKAN_LIBRARY);
 +    PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr;
 +    PFN_vkCreateInstance vkCreateInstance;
 +    PFN_vkDestroyInstance vkDestroyInstance = NULL;
@@ -1393,21 +1334,21 @@ index 0000000000..29c0171ce7
 +    VkPhysicalDevice physical_device;
 +    VkDisplayPropertiesKHR display;
 +    uint32_t count;
-+    SDL_bool found = SDL_FALSE;
-+    void *library;
++    bool found = false;
++    SDL_SharedObject *library;
 +
 +    /* Never unloaded: see SCE_Vulkan_UnloadLibrary(). */
 +    library = SDL_LoadObject(path ? path : SCE_VULKAN_LIBRARY);
 +    if (!library) {
-+        return SDL_FALSE;
++        return false;
 +    }
 +    vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)SDL_LoadFunction(library, "vkGetInstanceProcAddr");
 +    if (!vkGetInstanceProcAddr) {
-+        return SDL_FALSE;
++        return false;
 +    }
 +    vkCreateInstance = (PFN_vkCreateInstance)vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkCreateInstance");
 +    if (!vkCreateInstance) {
-+        return SDL_FALSE;
++        return false;
 +    }
 +
 +    SDL_zero(app_info);
@@ -1417,10 +1358,10 @@ index 0000000000..29c0171ce7
 +    SDL_zero(create_info);
 +    create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
 +    create_info.pApplicationInfo = &app_info;
-+    create_info.enabledExtensionCount = SDL_arraysize(extensions);
-+    create_info.ppEnabledExtensionNames = extensions;
++    create_info.enabledExtensionCount = SDL_arraysize(sce_vulkan_extensions);
++    create_info.ppEnabledExtensionNames = sce_vulkan_extensions;
 +    if (vkCreateInstance(&create_info, NULL, &instance) != VK_SUCCESS) {
-+        return SDL_FALSE;
++        return false;
 +    }
 +
 +    vkDestroyInstance = (PFN_vkDestroyInstance)vkGetInstanceProcAddr(instance, "vkDestroyInstance");
@@ -1437,7 +1378,7 @@ index 0000000000..29c0171ce7
 +                display.physicalResolution.height > 0) {
 +                *w = (int)display.physicalResolution.width;
 +                *h = (int)display.physicalResolution.height;
-+                found = SDL_TRUE;
++                found = true;
 +            }
 +        }
 +    }
@@ -1447,29 +1388,34 @@ index 0000000000..29c0171ce7
 +    return found;
 +}
 +
-+SDL_bool SCE_Vulkan_CreateSurface(_THIS, SDL_Window *window,
-+                                  VkInstance instance, VkSurfaceKHR *surface)
++bool SCE_Vulkan_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window, VkInstance instance,
++                              const struct VkAllocationCallbacks *allocator, VkSurfaceKHR *surface)
 +{
 +    if (!_this->vulkan_config.loader_handle) {
-+        SDL_SetError("Vulkan is not loaded");
-+        return SDL_FALSE;
++        return SDL_SetError("Vulkan is not loaded");
 +    }
 +    return SDL_Vulkan_Display_CreateSurface(_this->vulkan_config.vkGetInstanceProcAddr,
-+                                            instance, surface);
++                                            instance, allocator, surface);
++}
++
++void SCE_Vulkan_DestroySurface(SDL_VideoDevice *_this, VkInstance instance, VkSurfaceKHR surface,
++                               const struct VkAllocationCallbacks *allocator)
++{
++    if (_this->vulkan_config.loader_handle) {
++        SDL_Vulkan_DestroySurface_Internal(_this->vulkan_config.vkGetInstanceProcAddr, instance, surface, allocator);
++    }
 +}
 +
 +#endif /* SDL_VIDEO_VULKAN && SDL_VIDEO_DRIVER_SCE */
-+
-+/* vi: set ts=4 sw=4 expandtab: */
 diff --git a/src/video/sce/SDL_scevulkan.h b/src/video/sce/SDL_scevulkan.h
 new file mode 100644
-index 0000000000..4658744cf6
+index 0000000..971cf87
 --- /dev/null
 +++ b/src/video/sce/SDL_scevulkan.h
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,42 @@
 +/*
 +  Simple DirectMedia Layer
-+  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
 +
 +  This software is provided 'as-is', without any express or implied
 +  warranty.  In no event will the authors be held liable for any damages
@@ -1487,7 +1433,7 @@ index 0000000000..4658744cf6
 +     misrepresented as being the original software.
 +  3. This notice may not be removed or altered from any source distribution.
 +*/
-+#include "../../SDL_internal.h"
++#include "SDL_internal.h"
 +
 +#ifndef SDL_scevulkan_h_
 +#define SDL_scevulkan_h_
@@ -1497,16 +1443,15 @@ index 0000000000..4658744cf6
 +
 +#if defined(SDL_VIDEO_VULKAN) && defined(SDL_VIDEO_DRIVER_SCE)
 +
-+extern int SCE_Vulkan_LoadLibrary(_THIS, const char *path);
-+extern void SCE_Vulkan_UnloadLibrary(_THIS);
-+extern SDL_bool SCE_Vulkan_GetInstanceExtensions(_THIS, SDL_Window *window,
-+                                                 unsigned *count, const char **names);
-+extern SDL_bool SCE_Vulkan_GetDisplaySize(int *w, int *h);
-+extern SDL_bool SCE_Vulkan_CreateSurface(_THIS, SDL_Window *window,
-+                                         VkInstance instance, VkSurfaceKHR *surface);
++extern bool SCE_Vulkan_LoadLibrary(SDL_VideoDevice *_this, const char *path);
++extern void SCE_Vulkan_UnloadLibrary(SDL_VideoDevice *_this);
++extern char const * const *SCE_Vulkan_GetInstanceExtensions(SDL_VideoDevice *_this, Uint32 *count);
++extern bool SCE_Vulkan_GetDisplaySize(int *w, int *h);
++extern bool SCE_Vulkan_CreateSurface(SDL_VideoDevice *_this, SDL_Window *window, VkInstance instance,
++                                     const struct VkAllocationCallbacks *allocator, VkSurfaceKHR *surface);
++extern void SCE_Vulkan_DestroySurface(SDL_VideoDevice *_this, VkInstance instance, VkSurfaceKHR surface,
++                                      const struct VkAllocationCallbacks *allocator);
 +
 +#endif
 +
 +#endif /* SDL_scevulkan_h_ */
-+
-+/* vi: set ts=4 sw=4 expandtab: */

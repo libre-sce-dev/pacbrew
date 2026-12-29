@@ -9,7 +9,7 @@ SCRIPT_DIR="$(dirname "${SCRIPT_PATH}")"
 # A pattern for package files is empty without a match
 shopt -s nullglob
 
-# In the order of their dependencies. SDL3 and sdl2-compat are only built when named, as they are for the PS5 only.
+# In the order of their dependencies
 PKGS=(sdk libcxx openmp fast_float fmt glm
       zlib zstd bzip2 xz lz4 libminizip libdeflate
       libpng libjpeg-turbo libwebp giflib
@@ -26,7 +26,7 @@ PKGS=(sdk libcxx openmp fast_float fmt glm
       ncurses physfs
       vulkan-headers mesa glslang glu glew
       ffmpeg
-      SDL2 SDL2_mixer SDL2_ttf SDL2_image SDL2_net SDL2_gfx SDL2_kitchensink
+      SDL3 sdl2-compat SDL2_mixer SDL2_ttf SDL2_image SDL2_net SDL2_gfx SDL2_kitchensink
       imgui openal
       libplacebo mpv rmlui)
 
