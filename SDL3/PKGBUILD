@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-sdl3
 pkgver=3.4.18
-pkgrel=3
+pkgrel=4
 pkgdesc='A library for portable low-level access to video, audio, input and GPUs'
 arch=('ps4' 'ps5')
 url='https://libsdl.org'
@@ -14,7 +14,7 @@ source=("https://github.com/libsdl-org/SDL/releases/download/release-${pkgver}/S
 	"0003-ps4-ps5-a-joystick-driver-for-the-DualShock-4-and-Du.patch"
 	"0004-ps4-ps5-a-video-driver-on-Mesa-OpenGL-OpenGL-ES-and-.patch")
 sha256sums=('9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3'
-	    '7fe59c5659b98ba1e985438f79d537ab2c2f21e7f85830a953ced8b016b11444'
+	    '1fbb6e672090443e658c5fa6a7d12c4d154695a8937e6280e1c69c3b3659dc2c'
 	    'c718a2b475b1acb365b6631c4a10507aaf65f4a384cf07894d3194aab6b581db'
 	    'b5ef7186193e89b0866089354160a0c8504fb1e50db5ef0fcb2947f7b112f904'
 	    '58cfa71aeecdce6bc501b050a630382ad1b8c19780ef4b935f219e073d71d08b')

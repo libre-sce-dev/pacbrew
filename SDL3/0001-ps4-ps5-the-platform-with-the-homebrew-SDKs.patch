@@ -22,12 +22,12 @@ Subject: [PATCH 1/4] ps4, ps5: the platform, with the homebrew SDKs
  src/joystick/SDL_sysjoystick.h                |   1 +
  src/locale/sce/SDL_syslocale.c                |  76 +++++++++
  src/main/SDL_runapp.c                         |   2 +
- src/main/sce/SDL_sysmain_runapp.c             | 155 ++++++++++++++++++
+ src/main/sce/SDL_sysmain_runapp.c             | 150 +++++++++++++++++
  src/misc/sce/SDL_sysurl.c                     |  43 +++++
  src/video/SDL_egl.c                           |   8 +
  src/video/SDL_sysvideo.h                      |   1 +
  src/video/SDL_video.c                         |   3 +
- 23 files changed, 752 insertions(+), 5 deletions(-)
+ 23 files changed, 747 insertions(+), 5 deletions(-)
  create mode 100644 docs/README-sce.md
  create mode 100644 src/core/sce/SDL_sce.c
  create mode 100644 src/core/sce/SDL_sce.h
@@ -814,10 +814,10 @@ index c0ccd8f..ceb50a2 100644
  int SDL_RunApp(int argc, char *argv[], SDL_main_func mainFunction, void * reserved)
 diff --git a/src/main/sce/SDL_sysmain_runapp.c b/src/main/sce/SDL_sysmain_runapp.c
 new file mode 100644
-index 0000000..c700c9b
+index 0000000..298ee7a
 --- /dev/null
 +++ b/src/main/sce/SDL_sysmain_runapp.c
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,150 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
@@ -880,10 +880,6 @@ index 0000000..c700c9b
 +
 +#ifdef SDL_PLATFORM_PS4
 +
-+/* libSceSysmodule */
-+extern int sceSysmoduleLoadModule(unsigned short id);
-+#define SCE_SYSMODULE_APP_CONTENT 0x00b4
-+
 +/* libSceAppContent */
 +typedef struct
 +{
@@ -916,7 +912,6 @@ index 0000000..c700c9b
 +    memset(&init, 0, sizeof(init));
 +    memset(&boot, 0, sizeof(boot));
 +
-+    sceSysmoduleLoadModule(SCE_SYSMODULE_APP_CONTENT);
 +    sceAppContentInitialize(&init, &boot);
 +
 +    return sceAppContentTemporaryDataMount2(0, &SCE_temp_data);
