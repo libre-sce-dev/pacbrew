@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-ffmpeg
 pkgver=9.1
-pkgrel=6
+pkgrel=7
 pkgdesc='Complete solution to record, convert and stream audio and video'
 arch=('ps4' 'ps5')
 url='https://ffmpeg.org'
@@ -11,7 +11,7 @@ options=(!strip !libtool staticlibs)
 source=("https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n$pkgver.tar.gz"
 	"videodec2.patch")
 sha256sums=('0ac7c9b9806b58eda00a528dcba316a2f33d291d949438900efa811d04b051bd'
-	    'a8b6c469e9798e8f6b8ac88bee5c5bcc978d12ed8a704149682a981e15783d22')
+	    '77c625eb365747ea7d390a8e6037ff801d50036564c50a038917f8369a42b2d9')
 groups=("${PLATFORM}-dev")
 depends=("${PLATFORM}-zlib" "${PLATFORM}-openssl" "${PLATFORM}-freetype"
 	 "${PLATFORM}-libfribidi" "${PLATFORM}-harfbuzz" "${PLATFORM}-libass"

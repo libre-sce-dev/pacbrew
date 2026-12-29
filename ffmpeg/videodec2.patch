@@ -835,7 +835,7 @@ index 0000000..ac8fbe4
 +           (uint64_t)s->cpu_gpu_mem.size >> 10, s->nb_frames, s->frame_size >> 10);
 +
 +    s->cur         = *p;
-+    s->cur.level   = cfg.max_level;
++    s->cur.level   = FFMAX(p->level, (int)cfg.max_level);
 +    s->cur.uhd     = uhd;
 +    s->cur.dpb     = p->dpb > 0 ? FFMIN(dpb, 16) : 16;
 +    s->lsb_aligned = -1;
