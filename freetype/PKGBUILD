@@ -2,13 +2,17 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-freetype
 pkgver=2.15.0
-pkgrel=2
+pkgrel=3
 pkgdesc='FreeType is a freely available software library to render fonts.'
 arch=('ps4' 'ps5')
 url='https://www.freetype.org/'
 license=(GPL2+ custom:FreeType)
-source=("https://downloads.sourceforge.net/project/freetype/freetype2/$pkgver/freetype-$pkgver.tar.gz")
-sha256sums=('9186627467a616d9a9e3e574748ac0c45fa77398e6364edef3041a8ba8d92f64')
+source=("https://downloads.sourceforge.net/project/freetype/freetype2/$pkgver/freetype-$pkgver.tar.gz"
+	"freetype-config.cmake"
+	"freetype-config-version.cmake")
+sha256sums=('9186627467a616d9a9e3e574748ac0c45fa77398e6364edef3041a8ba8d92f64'
+	    'eea1dffb89e68ab27923f7ae17a5c41361c5df592954afa51e5ec4eccb62ef3f'
+	    'd10724ca6ae59897ee72fc0ce94be6002fcef340fdff328abb0b8c2c2614d5df')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
 makedepends=("libre-sce-sdk")
@@ -36,4 +40,8 @@ package() {
 
     export DESTDIR="${pkgdir}/${SYSROOT}"
     ${MAKE} install
+
+    local cmakedir="${DESTDIR}/${PREFIX}/lib/cmake/freetype"
+    install -Dm644 -t "${cmakedir}" "${srcdir}"/freetype-config{,-version}.cmake
+    sed -i "s/@PKGVER@/${pkgver}/" "${cmakedir}/freetype-config-version.cmake"
 }
