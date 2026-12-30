@@ -2,7 +2,7 @@ source ../platform.sh
 
 pkgname=${PLATFORM}-miniupnpc
 pkgver=2.3.5
-pkgrel=1
+pkgrel=2
 pkgdesc='Small UPnP client library/tool to access Internet Gateway Devices'
 url='https://miniupnp.tuxfamily.org/'
 arch=('ps4' 'ps5')
@@ -32,4 +32,6 @@ package() {
 
     export DESTDIR="${pkgdir}/${SYSROOT}"
     ${MAKE} install-static EXECUTABLES= SHAREDLIBRARY=
+    # Upstream only installs it with the shared library
+    install -Dm644 -t "${DESTDIR}/${PREFIX}/lib/pkgconfig" build/miniupnpc.pc
 }
