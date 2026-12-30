@@ -21,7 +21,7 @@ PKGS=(sdk libcxx openmp fast_float fmt glm
       libsamplerate a52dec faad2 libogg libvorbis flac lame mpg123 opus opusfile
       libmad libmodplug libsndfile
       libtheora libmpeg2 libvpx libx264 libyuv
-      freetype harfbuzz fontconfig libass dav1d
+      brotli freetype harfbuzz fontconfig libass dav1d
       lua luajit libquickjs
       ncurses physfs
       vulkan-headers mesa glslang glu glew

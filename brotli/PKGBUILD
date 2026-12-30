@@ -1,0 +1,35 @@
+source ../platform.sh
+
+pkgname=${PLATFORM}-brotli
+pkgver=1.2.1
+pkgrel=1
+pkgdesc='A generic-purpose lossless compression algorithm'
+arch=('ps4' 'ps5')
+url='https://github.com/google/brotli'
+license=('MIT')
+options=(!strip !libtool staticlibs)
+source=("brotli-$pkgver.tar.gz::https://github.com/google/brotli/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f')
+groups=("${PLATFORM}-dev")
+makedepends=("libre-sce-sdk")
+
+build() {
+    source "${TOOLCHAIN}"
+    cd brotli-$pkgver
+
+    ${CMAKE} -DCMAKE_BUILD_TYPE=Release \
+	     -DBUILD_SHARED_LIBS=OFF \
+	     -DBROTLI_BUILD_TOOLS=OFF \
+	     -DBROTLI_DISABLE_TESTS=ON \
+	     -B build \
+	     -S .
+    ${MAKE} -C build
+}
+
+package() {
+    source "${TOOLCHAIN}"
+    cd brotli-$pkgver
+
+    export DESTDIR="${pkgdir}/${SYSROOT}"
+    ${MAKE} -C build install
+}
