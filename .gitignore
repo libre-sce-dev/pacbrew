@@ -15,3 +15,7 @@ pkg/
 # The same, from git. No recipe has folders of its own.
 /*/*/
 !/.github/*/
+
+# Downloaded one by one
+/libusb/*.[ch]
+/libusb/*.pc

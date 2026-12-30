@@ -1,0 +1,24 @@
+The number of this ioctl has the size of its struct in it, which is larger on the PS5
+than on FreeBSD, and may differ between firmwares. With a wrong size it fails with
+ENOTTY, and libusb leaves out the device. Only the speed, the port, and the names in
+the description of a device come from it, so do without those.
+
+--- a/libusb20_ugen20.c
++++ b/libusb20_ugen20.c
+@@ -173,8 +173,14 @@
+ 		goto done;
+ 	}
+ 	if (ioctl(f, IOUSB(USB_GET_DEVICEINFO), &devinfo)) {
+-		error = LIBUSB20_ERROR_OTHER;
+-		goto done;
++		if (errno != ENOTTY) {
++			error = LIBUSB20_ERROR_OTHER;
++			goto done;
++		}
++		/* not the size that the kernel uses; go on without it */
++		memset(&devinfo, 0, sizeof(devinfo));
++		devinfo.udi_mode = USB_MODE_HOST;
++		devinfo.udi_speed = USB_SPEED_MAX;	/* unknown */
+ 	}
+ 	switch (devinfo.udi_mode) {
+ 	case USB_MODE_DEVICE:

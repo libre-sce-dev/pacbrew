@@ -1,0 +1,71 @@
+source ../platform.sh
+
+# FreeBSD has a libusb of its own, for its own kernel, with the API of libusb 1.0.
+# The one from libusb.info does not support FreeBSD.
+pkgname=${PLATFORM}-libusb
+pkgver=1.0.13
+pkgrel=1
+pkgdesc='Library to access USB devices, from FreeBSD 11.4'
+url='https://man.freebsd.org/cgi/man.cgi?query=libusb&manpath=FreeBSD+11.4-RELEASE'
+arch=('ps4' 'ps5')
+license=('BSD')
+options=(!strip !libtool staticlibs)
+
+# Single files, as all of FreeBSD is a large download. Left out is the API of
+# libusb 0.1.
+_commit=d106002967eff712894ab8b5337bbbff106ce5e0
+_url="https://raw.githubusercontent.com/freebsd/freebsd-src/${_commit}/lib/libusb"
+source=("${_url}/libusb.h"
+        "${_url}/libusb10.h"
+        "${_url}/libusb20.h"
+        "${_url}/libusb20_desc.h"
+        "${_url}/libusb20_int.h"
+        "${_url}/libusb10.c"
+        "${_url}/libusb10_desc.c"
+        "${_url}/libusb10_hotplug.c"
+        "${_url}/libusb10_io.c"
+        "${_url}/libusb20.c"
+        "${_url}/libusb20_desc.c"
+        "${_url}/libusb20_ugen20.c"
+        "${_url}/libusb-1.0.pc"
+        "0001-Find-devices-without-USB_GET_DEVICEINFO.patch")
+sha256sums=('771bffe4f256d1f1124969f3dc614334db4f8f2fe3139a7109b1c2b1fb67e658'
+            '006d5db636934848086082fd808504053c5dcf58ab40459d1211784362f7c1f9'
+            'ab9bf7634b7f6c9a709efb869f19cb7f2e9a5c55c6078bc70ec73686fa728179'
+            '28838dcaeaa57814bd32e2007baf5f6e2b55d0d26ab661d2e70ec1f12b6e7d00'
+            'dc3ae4ee50ac69961e82f6fce6acae728fc239e654ada579ba91d6a9c7fd7dcb'
+            '9ffa9c0a05600a2f21ac1539e5828ffb1a3a269e4726da99e4e6432f5fe4764a'
+            '3395c18fba4a5381d185de827e4fa0a2a6bb5ee043eddb644df51888c800f387'
+            '327ed006918573dcdf812a7bc222a4efe32d60b55bbc1fac98225829dda19247'
+            '3bdd99f83ebdc423508ef672408ee360c174c2f80873150a13981714e96574a9'
+            '689e33f3c36e43dde6788e420315c6fe29503577e19f91f363d13f99be7c831b'
+            'a068a4b3af078529b7f7905b91ac7605c3b1ffa15b77ed9db6b780657d2c42a4'
+            '34bb9f65ee2d3d3cfd1badbef2128b4b533b96c465946f230cef85ff06aca3c3'
+            '52d17c4251c39aa30dee88c4526602d0f7d7151d613dbb73a1e4bb03307aed6b'
+            'e38c820720037ca90617e700299b39074b35e623aff39683b283ad59def8f9a4')
+groups=("${PLATFORM}-dev")
+makedepends=("libre-sce-sdk")
+
+prepare() {
+    # The sources are links to the downloaded files, which are to stay as they are
+    cp --remove-destination "$(realpath libusb20_ugen20.c)" libusb20_ugen20.c
+    patch -p1 < 0001-Find-devices-without-USB_GET_DEVICEINFO.patch
+}
+
+build() {
+    source "${TOOLCHAIN}"
+
+    ${CC} -O2 -fPIC -c libusb10*.c libusb20*.c
+    ${AR} -rcs libusb.a libusb10*.o libusb20*.o
+    sed "s|^prefix=.*|prefix=${PREFIX}|" libusb-1.0.pc > libusb-1.0.pc.out
+}
+
+package() {
+    source "${TOOLCHAIN}"
+
+    install -Dm644 -t "${pkgdir}/${SYSROOT}/${PREFIX}/lib" libusb.a
+    install -Dm644 -t "${pkgdir}/${SYSROOT}/${PREFIX}/include" \
+	    libusb.h libusb20.h libusb20_desc.h
+    install -Dm644 libusb-1.0.pc.out \
+	    "${pkgdir}/${SYSROOT}/${PREFIX}/lib/pkgconfig/libusb-1.0.pc"
+}

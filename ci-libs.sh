@@ -14,7 +14,7 @@ PKGS=(sdk libcxx openmp fast_float fmt glm
       zlib zstd bzip2 xz lz4 libminizip libdeflate
       libpng libjpeg-turbo libwebp giflib
       tinyxml2 expat json-c jansson yaml-cpp libiconv libxml2 libconfig libb64
-      lexbor libfribidi libpsl libevent file
+      lexbor libfribidi libpsl libevent file libusb
       openssl libssh libssh2 libsodium libarchive libzip
       curl enet miniupnpc libnatpmp libutp dht
       sqlite libmicrohttpd libmicrodns libnfs libsmb2
