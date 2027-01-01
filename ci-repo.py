@@ -32,7 +32,8 @@ REBUILD = 1
 
 ROOT = Path(__file__).resolve().parent
 PACKAGES = ROOT / "packages"
-DATABASES = ["pacbrew.files", "pacbrew.db"]
+REPOSITORY = "libresce-sdk"  # the section in pacman.conf, and the name of the databases
+DATABASES = [f"{REPOSITORY}.files", f"{REPOSITORY}.db"]
 PACMAN = ["pacman", "--config", str(ROOT / "pacman.conf")]
 
 
@@ -283,9 +284,9 @@ def publish(*folders):
         files = [package.file for package in built.values()]
         if removed:
             # the file is NAME-VERSION-RELEASE-any.pkg.tar.gz
-            run("repo-remove", "pacbrew.db.tar.gz", *(package.file.rsplit("-", 3)[0] for package in removed), cwd=work)
+            run("repo-remove", f"{REPOSITORY}.db.tar.gz", *(package.file.rsplit("-", 3)[0] for package in removed), cwd=work)
         if files:
-            run("repo-add", "pacbrew.db.tar.gz", *files, cwd=work)
+            run("repo-add", f"{REPOSITORY}.db.tar.gz", *files, cwd=work)
         write_manifest(work, new)
         upload("testing", work, files, old, new)
 
@@ -304,7 +305,7 @@ def prepare(folder):
         outdated = [recipe.name for recipe in read_recipes(platform).values() if not is_current(recipe, new)]
         if outdated:
             sys.exit(f"Run the repo workflow first, testing is not up to date: {' '.join(outdated)}")
-    with tarfile.open(Path(folder, "pacbrew.db")) as database:
+    with tarfile.open(Path(folder, f"{REPOSITORY}.db")) as database:
         if len([entry for entry in database if entry.isdir()]) != len(new):
             sys.exit("The testing release is being updated, try again later")
 

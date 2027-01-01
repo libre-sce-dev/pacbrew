@@ -1,4 +1,4 @@
-# LibreSCE pacbrew
+# LibreSCE packages for the SDK
 
 The LibreSCE SDK and libraries for PS4 and PS5 homebrew, packaged
 as Arch Linux style PKGBUILDs. There is one recipe for both consoles.
@@ -10,9 +10,9 @@ curl and OpenSSL.
 The packages are in a pacman repository. On Ubuntu 26.04, install `pacman-package-manager`
 first. Then add this to `/etc/pacman.conf`:
 ```ini
-[pacbrew]
+[libresce-sdk]
 SigLevel = Optional TrustAll
-Server = https://github.com/libre-sce-dev/pacbrew/releases/download/stable
+Server = https://github.com/LibreSCE/packages-sdk/releases/download/stable
 ```
 
 Install the SDK, and the libraries you need:
@@ -26,7 +26,7 @@ are less tested, replace `stable` with `testing` in the address.
 ## Building
 The packages to install on Ubuntu 26.04 are listed in
 `.github/workflows/repo.yml`. Other systems need LLVM 21 and Meson 1.4 or newer.
-The [SDK](https://github.com/libre-sce-dev/sdk) is downloaded and built as the
+The [SDK](https://github.com/LibreSCE/sdk) is downloaded and built as the
 first package. To build and install everything:
 ```sh
 ./ci-libs.sh ps5
@@ -41,7 +41,7 @@ libraries for the PS4 in `orbis/user/local`, and those for the PS5 in
 
 To download the sources once for both consoles, put them in a shared folder:
 ```sh
-export SRCDEST=$HOME/pacbrew-sources
+export SRCDEST=$HOME/libresce-sources
 ./ci-libs.sh download
 ```
 
