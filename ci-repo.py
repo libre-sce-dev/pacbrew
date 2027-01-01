@@ -107,7 +107,9 @@ def write_manifest(folder, packages):
 def published(release):
     """The packages in a release by name. Empty, when there is no release yet."""
     with tempfile.TemporaryDirectory() as folder:
-        download(release, "manifest.txt", folder)
+        # GitHub may not find a file for a moment after an upload. That is not a new release.
+        if not download(release, "manifest.txt", folder) and download(release, DATABASES[0], folder):
+            sys.exit(f"The {release} release has no manifest.txt, try again in a few minutes")
         return read_manifest(folder)
 
 
