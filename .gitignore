@@ -19,3 +19,5 @@ pkg/
 # Downloaded one by one
 /libusb/*.[ch]
 /libusb/*.pc
+/out/
+/reused/
