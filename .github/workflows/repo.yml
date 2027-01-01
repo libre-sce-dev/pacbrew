@@ -1,14 +1,13 @@
 name: repo
 
 # Builds changed packages, and publishes them as a pacman repository in a release.
-# The packages are not signed yet.
 
 on:
   workflow_dispatch:
     inputs:
       packages:
-        description: 'Folders of packages to build, with what they need. Empty: all'
-        default: 'zlib libpng'
+        description: 'Packages to build, with what they need. Empty: all'
+        default: ''
 
 permissions:
   contents: read
@@ -23,7 +22,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-26.04 # has LLVM 21 with all that Mesa's tools need
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
