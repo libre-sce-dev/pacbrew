@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Copies the packages of the testing release to the stable one, without building them again:
-#   ./ci-stable.sh collect FOLDER   downloads and checks the packages, and bundles them
+#   ./ci-stable.sh collect FOLDER   downloads and checks the packages
 #   ./ci-stable.sh release FOLDER   uploads what collect left in the folder
 
 set -euo pipefail
@@ -70,18 +70,6 @@ collect() {
 	sha256sum --check --quiet <<< "${sum}  ${folder}/${file}"
     done < "${folder}/manifest.txt"
 
-    # What the workflows of other projects download: the SDK with the packages for one console
-    local root
-    for platform in ps4 ps5; do
-	root=$(mktemp -d)
-	mkdir -p "${root}/var/lib/pacman"
-	sudo pacman --config "${SCRIPT_DIR}/pacman.conf" --root "${root}" --noconfirm \
-	     -U "${folder}"/libre-sce-sdk-*.pkg.tar.* "${folder}/${platform}"-*.pkg.tar.* > /dev/null
-	sudo tar czf "${folder}/${platform}-dev.tar.gz" -C "${root}" opt/libre-sce-sdk
-	sudo chmod 644 "${folder}/${platform}-dev.tar.gz"
-	sudo rm -rf "${root}"
-    done
-
     summary "${folder}" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
@@ -115,18 +103,16 @@ release() {
     mkdir upload
     cp -L ${REPO_NAME}.db ${REPO_NAME}.files upload/
 
-    # Not the latest release before it is complete, as other projects download from that
     gh release view "${RELEASE_TAG}" > /dev/null 2>&1 ||
-	gh release create "${RELEASE_TAG}" --prerelease --title "${RELEASE_TAG}" --notes "Being uploaded."
+	gh release create "${RELEASE_TAG}" --latest=false --title "${RELEASE_TAG}" --notes ""
 
     # The database goes after the packages it names, and the manifest after all
     if [ ${#new[@]} -gt 0 ]; then
 	gh release upload "${RELEASE_TAG}" --clobber "${new[@]}"
     fi
-    gh release upload "${RELEASE_TAG}" --clobber ps4-dev.tar.gz ps5-dev.tar.gz
     gh release upload "${RELEASE_TAG}" --clobber upload/${REPO_NAME}.files upload/${REPO_NAME}.db
     gh release upload "${RELEASE_TAG}" --clobber manifest.txt
-    gh release edit "${RELEASE_TAG}" --prerelease=false --latest \
+    gh release edit "${RELEASE_TAG}" \
        --notes "Pacman repository, updated by the stable workflow. Last built from ${GITHUB_SHA:-a local copy}."
 
     # Keeps the previous version of each package, for clients with an older database

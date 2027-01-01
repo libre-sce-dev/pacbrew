@@ -6,9 +6,26 @@ as Arch Linux style PKGBUILDs. There is one recipe for both consoles.
 The libraries include SDL2, SDL3, Mesa (OpenGL, OpenGL ES and Vulkan), FFmpeg, mpv,
 curl and OpenSSL.
 
+## Installing
+The packages are in a pacman repository. On Ubuntu 26.04, install `pacman-package-manager`
+first. Then add this to `/etc/pacman.conf`:
+```ini
+[pacbrew]
+SigLevel = Optional TrustAll
+Server = https://github.com/libre-sce-dev/pacbrew/releases/download/stable
+```
+
+Install the SDK, and the libraries you need:
+```sh
+sudo pacman -Sy libre-sce-sdk ps5-sdl3 ps5-curl
+```
+
+The groups `ps4-dev` and `ps5-dev` have all libraries. For newer packages, which
+are less tested, replace `stable` with `testing` in the address.
+
 ## Building
 The packages to install on Ubuntu 26.04 are listed in
-`.github/workflows/libs.yml`. Other systems need LLVM 21 and Meson 1.4 or newer.
+`.github/workflows/repo.yml`. Other systems need LLVM 21 and Meson 1.4 or newer.
 The [SDK](https://github.com/libre-sce-dev/sdk) is downloaded and built as the
 first package. To build and install everything:
 ```sh
