@@ -2,6 +2,7 @@
 
 # Keeps a pacman repository in a GitHub release, and only builds what changed:
 #   ./ci-repo.sh build ps4|ps5 [PACKAGE]...   builds into out/, not as root
+#   ./ci-repo.sh check ps4|ps5                fails if anything would have to be built
 #   ./ci-repo.sh publish FOLDER...            uploads what the builds left in these folders
 #
 # RELEASE_URL is where the files of the release are downloaded from. The release
@@ -135,6 +136,10 @@ build() {
 	fi
     done
     echo "==> ${platform}: ${#PKGS[@]} packages checked"
+    if [ -n "${CHECK_ONLY:-}" ]; then
+	[ ${last} -lt 0 ]
+	return
+    fi
 
     for ((i = 0; i <= last; i++)); do
 	pkg=${PKGS[i]}
@@ -187,6 +192,10 @@ build() {
     done
 }
 
+check() {
+    CHECK_ONLY=1 build "$1"
+}
+
 publish() {
     : "${RELEASE_TAG:?}"
     local work dir name fingerprint version sum file
@@ -216,7 +225,23 @@ publish() {
 	    new+=("${file}")
 	done < "${dir}/manifest.txt"
     done
-    if [ ${#new[@]} -eq 0 ]; then
+
+    # Packages whose recipe is gone. NAME-VERSION-RELEASE-any.pkg.tar.gz is NAME to pacman.
+    local PKGS pkg
+    eval "$(sed -n '/^PKGS=(/,/)/p' "${SCRIPT_DIR}/ci-libs.sh")"
+    local -A known
+    for pkg in "${PKGS[@]}"; do
+	known[${pkg}]=1 known[ps4-${pkg}]=1 known[ps5-${pkg}]=1
+    done
+    local removed=()
+    for name in "${!line[@]}"; do
+	[ -z "${known[${name}]:-}" ] || continue
+	read -r _ _ _ _ file <<< "${line[${name}]}"
+	removed+=("${file%-*-*-*}")
+	unset "line[${name}]"
+    done
+
+    if [ ${#new[@]} -eq 0 ] && [ ${#removed[@]} -eq 0 ]; then
 	echo "==> Nothing new to publish"
 	return
     fi
@@ -226,7 +251,13 @@ publish() {
 	fetch ${REPO_NAME}.db ${REPO_NAME}.db.tar.gz || { echo "The release has no database" >&2; exit 1; }
 	fetch ${REPO_NAME}.files ${REPO_NAME}.files.tar.gz || { echo "The release has no file list" >&2; exit 1; }
     fi
-    repo-add ${REPO_NAME}.db.tar.gz "${new[@]}"
+    if [ ${#removed[@]} -gt 0 ]; then
+	echo "==> Removing ${removed[*]}"
+	repo-remove ${REPO_NAME}.db.tar.gz "${removed[@]}"
+    fi
+    if [ ${#new[@]} -gt 0 ]; then
+	repo-add ${REPO_NAME}.db.tar.gz "${new[@]}"
+    fi
     printf '%s\n' "${line[@]}" | sort > manifest.txt
 
     # A release does not keep links
@@ -238,7 +269,9 @@ publish() {
 	   --notes "Pacman repository, updated by the repo workflow."
 
     # The database goes after the packages it names, and the manifest after all
-    gh release upload "${RELEASE_TAG}" --clobber "${new[@]}"
+    if [ ${#new[@]} -gt 0 ]; then
+	gh release upload "${RELEASE_TAG}" --clobber "${new[@]}"
+    fi
     gh release upload "${RELEASE_TAG}" --clobber upload/${REPO_NAME}.files upload/${REPO_NAME}.db
     gh release upload "${RELEASE_TAG}" --clobber upload/manifest.txt
 
@@ -257,12 +290,12 @@ publish() {
 
 : "${RELEASE_URL:?}"
 case "${1:-}" in
-    build)
+    build|check)
 	[[ "${2:-}" = ps[45] ]] || { echo "Usage: $0 build ps4|ps5 [PACKAGE]..." >&2; exit 1; }
 	"$@";;
     publish)
 	"$@";;
     *)
-	echo "Usage: $0 build ps4|ps5 [PACKAGE]... | publish FOLDER..." >&2
+	echo "Usage: $0 build ps4|ps5 [PACKAGE]... | check ps4|ps5 | publish FOLDER..." >&2
 	exit 1;;
 esac

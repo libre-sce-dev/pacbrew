@@ -1,0 +1,74 @@
+name: stable
+
+# Publishes the packages of the testing release as the stable one, after an approval.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable
+
+env:
+  RELEASE_TAG: stable
+  STABLE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/stable
+  TESTING_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/testing
+
+jobs:
+  collect:
+    runs-on: ubuntu-26.04
+
+    steps:
+    - name: Install prerequisites
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libarchive-tools makepkg pacman-package-manager
+
+    - name: Checkout
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+
+    - name: Collect packages
+      run: ./ci-stable.sh collect collected
+
+    - name: Upload packages
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: stable
+        path: collected/
+        compression-level: 0 # they are compressed already
+        if-no-files-found: error
+        retention-days: 7 # must outlast the wait for an approval
+
+  release:
+    needs: collect
+    runs-on: ubuntu-26.04
+    environment: stable # has the people who must approve
+    permissions:
+      contents: write
+
+    steps:
+    - name: Install prerequisites
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libarchive-tools makepkg pacman-package-manager
+
+    - name: Checkout
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        persist-credentials: false
+
+    - name: Download packages
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      with:
+        name: stable
+        path: collected
+
+    - name: Release
+      run: ./ci-stable.sh release collected
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
