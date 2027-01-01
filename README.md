@@ -28,29 +28,27 @@ export SRCDEST=$HOME/pacbrew-sources
 ./ci-libs.sh download
 ```
 
-To install a package file by hand, use the `pacman.conf` in this folder. That
-of the system usually only accepts packages for the computer itself:
+To install a package file by hand:
 ```sh
 sudo pacman --config pacman.conf -U zlib/ps5-zlib-*.pkg.tar.*
 ```
 
 ## Adding a package
-The consoles are architectures to `makepkg`: `CARCH` is `ps4` or `ps5`. Start
-the PKGBUILD with `source ../platform.sh`, start the names of packages with
-`${PLATFORM}`, e.g. `ps5`, and `source "${TOOLCHAIN}"` in `build()` and
-`package()`. Then add the package to the list in `ci-libs.sh`, after those it
-depends on.
+The packages have `arch=('any')`, as they are for cross compiling and install on
+any computer. `PACBREW_PLATFORM` is the console to build for, `ps4` or `ps5`.
+Start the PKGBUILD with `source ../platform.sh`, which sets `PLATFORM` from it.
+Start the names of packages with `${PLATFORM}`, and `source "${TOOLCHAIN}"` in
+`build()` and `package()`. Then add the package to the list in `ci-libs.sh`,
+after those it depends on.
 
-What only one console needs goes in `source_ps4`, `sha256sums_ps4`,
-`depends_ps4` and so on, and a package for only one of them has `arch=('ps5')`.
-In the functions, use an `if`, and say why:
+For what only one console needs, use an `if`, and say why:
 ```sh
-if [ "${CARCH}" = ps4 ]; then # the kernel has no such call
+if [ "${PLATFORM}" = ps4 ]; then # the kernel has no such call
     ...
 fi
 ```
 
-To build a package by hand: `CARCH=ps5 makepkg`.
+To build a package by hand: `PACBREW_PLATFORM=ps5 makepkg`.
 
 ## License
 The recipes are GPL-3.0-or-later, see [LICENSE](LICENSE). Each library keeps its

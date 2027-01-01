@@ -4,7 +4,7 @@ pkgname=${PLATFORM}-ncurses
 pkgver=6.6
 pkgrel=1
 pkgdesc='System V Release 4.0 curses emulation library'
-arch=('ps4' 'ps5')
+arch=('any')
 url='https://invisible-island.net/ncurses/'
 license=('MIT')
 options=(!strip !libtool staticlibs)
@@ -30,8 +30,8 @@ build() {
 
     source "${TOOLCHAIN}"
 
-    mkdir -p build-${CARCH}
-    cd build-${CARCH}
+    mkdir -p build-${PLATFORM}
+    cd build-${PLATFORM}
     ../configure --prefix="${PREFIX}" --host=x86_64-pc-freebsd \
 		 --with-build-cc=cc --without-shared --without-debug \
 		 --without-cxx-binding --without-ada --without-progs \
@@ -45,7 +45,7 @@ build() {
 
 package() {
     source "${TOOLCHAIN}"
-    cd ncurses-$pkgver/build-${CARCH}
+    cd ncurses-$pkgver/build-${PLATFORM}
 
     export DESTDIR="${pkgdir}/${SYSROOT}"
     ${MAKE} install DESTDIR="${DESTDIR}" # configure stored another one

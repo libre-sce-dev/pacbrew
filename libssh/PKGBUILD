@@ -6,7 +6,7 @@ pkgrel=4
 pkgdesc='Library for accessing ssh client services through C libraries'
 url='https://www.libssh.org/'
 license=('LGPL-2.1-or-later')
-arch=('ps4' 'ps5')
+arch=('any')
 options=(!strip !libtool staticlibs)
 source=("https://www.libssh.org/files/${pkgver%.*}/libssh-${pkgver}.tar.xz"
        '0001-fix-sftp-stall-when-using-scp.patch'

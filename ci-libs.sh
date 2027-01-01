@@ -34,9 +34,9 @@ PKGS=(sdk libcxx openmp fast_float fmt glm
 case "$1" in
     download)
 	DOWNLOAD_ONLY=1
-	export CARCH=ps5;; # has all packages
+	export PACBREW_PLATFORM=ps5;; # either one will do
     ps4|ps5)
-	export CARCH=$1;;
+	export PACBREW_PLATFORM=$1;;
     *)
 	echo "Usage: $0 download|ps4|ps5 [PACKAGE]..." >&2
 	exit 1;;
@@ -70,16 +70,16 @@ if [ ${#FAILED[@]} -gt 0 ]; then
 fi
 [ -z "${DOWNLOAD_ONLY}" ] || exit 0
 
-if [ $# -eq 0 ] && pacman -Qg ${CARCH}-dev > /dev/null 2>&1; then
-    sudo pacman --noconfirm --remove ${CARCH}-dev || exit 1
+if [ $# -eq 0 ] && pacman -Qg ${PACBREW_PLATFORM}-dev > /dev/null 2>&1; then
+    sudo pacman --noconfirm --remove ${PACBREW_PLATFORM}-dev || exit 1
 fi
 
 for PKG in "${PKGS[@]}"; do
     pushd "${SCRIPT_DIR}/${PKG}" || exit 1
-    rm -f ./{${CARCH},libre-sce}-*.pkg.tar.*
+    rm -f ./{${PACBREW_PLATFORM},libre-sce}-*.pkg.tar.*
     makepkg -c -f -C || exit 1
     sudo pacman \
 	 --config "${SCRIPT_DIR}/pacman.conf" \
-	 --noconfirm -U ./{${CARCH},libre-sce}-*.pkg.tar.* || exit 1
+	 --noconfirm -U ./{${PACBREW_PLATFORM},libre-sce}-*.pkg.tar.* || exit 1
     popd
 done

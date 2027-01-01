@@ -1,6 +1,7 @@
-# Sourced by each PKGBUILD: sets SDK and TOOLCHAIN for the console in CARCH
+# Sourced by each PKGBUILD: sets SDK and TOOLCHAIN for the console in PACBREW_PLATFORM
 
-PLATFORM="${CARCH}"
+# Not exported, as the makefiles of some libraries may have a PLATFORM of their own
+PLATFORM="${PACBREW_PLATFORM:-}"
 
 export LIBRE_SCE_SDK="${LIBRE_SCE_SDK:-/opt/libre-sce-sdk}"
 SDK="${LIBRE_SCE_SDK}"
@@ -13,7 +14,7 @@ case "${PLATFORM}" in
 	TOOLCHAIN="${SDK}/toolchain/prospero.sh"
 	;;
     *)
-	echo "Set CARCH to ps4 or ps5, e.g. CARCH=ps5 makepkg" >&2
+	echo "Set PACBREW_PLATFORM to ps4 or ps5, e.g. PACBREW_PLATFORM=ps5 makepkg" >&2
 	exit 1
 	;;
 esac

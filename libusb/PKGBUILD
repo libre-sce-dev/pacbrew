@@ -7,7 +7,7 @@ pkgver=1.0.13
 pkgrel=1
 pkgdesc='Library to access USB devices, from FreeBSD 11.4'
 url='https://man.freebsd.org/cgi/man.cgi?query=libusb&manpath=FreeBSD+11.4-RELEASE'
-arch=('ps4' 'ps5')
+arch=('any')
 license=('BSD')
 options=(!strip !libtool staticlibs)
 

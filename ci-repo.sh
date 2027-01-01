@@ -34,11 +34,11 @@ recipe_info() (
     echo "ver ${pkgver}"
     echo "rel ${pkgrel}"
     local list
-    for list in pkgname provides provides_${CARCH}; do
+    for list in pkgname provides; do
 	declare -n values=${list}
 	[ ${#values[@]} -eq 0 ] || printf 'name %s\n' "${values[@]}"
     done
-    for list in depends makedepends depends_${CARCH} makedepends_${CARCH}; do
+    for list in depends makedepends; do
 	declare -n values=${list}
 	[ ${#values[@]} -eq 0 ] || printf 'need %s\n' "${values[@]}"
     done
@@ -47,7 +47,7 @@ recipe_info() (
 build() {
     local platform=$1
     shift
-    export CARCH=${platform}
+    export PACBREW_PLATFORM=${platform}
     cd "${SCRIPT_DIR}"
 
     # In the order of their dependencies
