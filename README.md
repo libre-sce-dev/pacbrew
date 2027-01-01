@@ -47,10 +47,12 @@ export SRCDEST=$HOME/pacbrew-sources
 
 To install a package file by hand:
 ```sh
-sudo pacman --config pacman.conf -U zlib/ps5-zlib-*.pkg.tar.*
+sudo pacman --config pacman.conf -U packages/zlib/ps5-zlib-*.pkg.tar.*
 ```
 
 ## Adding a package
+Each package has a folder in `packages`, with a PKGBUILD and its patches.
+
 The packages have `arch=('any')`, as they are for cross compiling and install on
 any computer. `PACBREW_PLATFORM` is the console to build for, `ps4` or `ps5`.
 Start the PKGBUILD with `source ../platform.sh`, which sets `PLATFORM` from it.
@@ -66,6 +68,19 @@ fi
 ```
 
 To build a package by hand: `PACBREW_PLATFORM=ps5 makepkg`.
+
+## Publishing
+Two workflows publish the packages as pacman repositories, each in a GitHub release.
+Start them by hand, on the Actions page:
+
+1. `repo` builds the packages that changed, and those built from them, and updates
+   the `testing` release. If a package fails, the next run continues from there.
+2. `stable` copies `testing` to the `stable` release, without building anything.
+   It first shows what changes, and waits for an approval.
+
+Both use `ci-repo.py`. To rebuild everything, e.g. for a new compiler, raise
+`REBUILD` in it. To update the SDK, change `_commit` and `pkgver` in
+`packages/sdk/PKGBUILD`, which also rebuilds everything.
 
 ## License
 The recipes are GPL-3.0-or-later, see [LICENSE](LICENSE). Each library keeps its

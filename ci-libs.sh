@@ -3,13 +3,12 @@
 # Builds and installs all packages, or only those given: ./ci-libs.sh ps4|ps5 [PACKAGE]...
 # Only downloads the sources, which both consoles share: SRCDEST=FOLDER ./ci-libs.sh download
 
-SCRIPT_PATH="$(realpath "${BASH_SOURCE[0]}")"
-SCRIPT_DIR="$(dirname "${SCRIPT_PATH}")"
+SCRIPT_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 
 # A pattern for package files is empty without a match
 shopt -s nullglob
 
-# In the order of their dependencies
+# The folders in packages/, in the order of their dependencies. Also read by ci-repo.py.
 PKGS=(sdk libcxx openmp fast_float fmt glm
       zlib zstd bzip2 xz lz4 libminizip libdeflate
       libpng libjpeg-turbo libwebp giflib
@@ -56,7 +55,7 @@ fi
 # Download everything before building anything, and try again when a server drops the connection
 FAILED=()
 for PKG in "${PKGS[@]}"; do
-    pushd "${SCRIPT_DIR}/${PKG}" || exit 1
+    pushd "${SCRIPT_DIR}/packages/${PKG}" || exit 1
     for DELAY in 10 60 0; do
 	makepkg -f --verifysource && break
 	[ ${DELAY} -gt 0 ] || FAILED+=("${PKG}")
@@ -75,7 +74,7 @@ if [ $# -eq 0 ] && pacman -Qg ${PACBREW_PLATFORM}-dev > /dev/null 2>&1; then
 fi
 
 for PKG in "${PKGS[@]}"; do
-    pushd "${SCRIPT_DIR}/${PKG}" || exit 1
+    pushd "${SCRIPT_DIR}/packages/${PKG}" || exit 1
     rm -f ./{${PACBREW_PLATFORM},libre-sce}-*.pkg.tar.*
     makepkg -c -f -C || exit 1
     sudo pacman \

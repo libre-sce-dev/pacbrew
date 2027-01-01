@@ -1,6 +1,6 @@
 name: repo
 
-# Builds changed packages, and publishes them as a pacman repository in a release.
+# Builds the packages that changed, and updates the testing release with them.
 
 on:
   workflow_dispatch:
@@ -16,10 +16,6 @@ permissions:
 concurrency:
   group: repo
 
-env:
-  RELEASE_TAG: testing
-  RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/testing
-
 jobs:
   build:
     runs-on: ubuntu-26.04
@@ -29,16 +25,18 @@ jobs:
         platform: [ps4, ps5]
 
     steps:
+    # The LLVM libraries (-dev) and the SPIR-V packages are for Mesa's shader compiler
     - name: Install prerequisites
       run: |
         sudo apt-get update
         sudo apt-get install -y \
-          git curl zstd build-essential cmake ninja-build meson pkgconf \
-          clang-21 lld-21 llvm-21-dev libclang-21-dev libclang-cpp21-dev \
-          libclc-21-dev libllvmspirvlib-21-dev spirv-tools spirv-tools-dev glslang-tools \
-          autoconf automake libtool autopoint gettext po4a bison flex gperf \
-          yasm nasm smpq doxygen file libarchive-tools \
-          makepkg pacman-package-manager \
+          makepkg pacman-package-manager libarchive-tools git curl zstd file \
+          clang-21 lld-21 llvm-21 \
+          llvm-21-dev libclang-21-dev libclang-cpp21-dev libclc-21-dev \
+          libllvmspirvlib-21-dev spirv-tools spirv-tools-dev glslang-tools \
+          build-essential cmake ninja-build meson pkgconf \
+          autoconf automake libtool autopoint gettext po4a \
+          bison flex gperf yasm nasm smpq doxygen \
           python3-mako python3-glad python3-packaging python3-yaml
         sudo mkdir -p /var/lib/pacman
 
@@ -49,13 +47,10 @@ jobs:
 
     - name: Build changed packages
       timeout-minutes: 330 # a job ends after 6 hours, and must still upload what it has
-      run: |
-        read -ra PKGS <<< "${PACKAGES}"
-        ./ci-repo.sh build "${PLATFORM}" "${PKGS[@]}"
+      run: ./ci-repo.py build ${{ matrix.platform }} ${PACKAGES}
       env:
         LLVM_CONFIG: llvm-config-21
         PACKAGES: ${{ inputs.packages }}
-        PLATFORM: ${{ matrix.platform }}
 
     # Also after a failure, so that the next run continues from there
     - name: Upload packages
@@ -78,7 +73,7 @@ jobs:
     - name: Install prerequisites
       run: |
         sudo apt-get update
-        sudo apt-get install -y libarchive-tools makepkg pacman-package-manager
+        sudo apt-get install -y makepkg pacman-package-manager libarchive-tools
 
     - name: Checkout
       uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -92,7 +87,7 @@ jobs:
         path: built
 
     - name: Publish
-      run: ./ci-repo.sh publish built/repo-ps5 built/repo-ps4
+      run: ./ci-repo.py publish built/repo-ps4 built/repo-ps5
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
