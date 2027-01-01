@@ -5,7 +5,7 @@ pkgver=26.2.0
 pkgrel=29
 pkgdesc='Open-source Vulkan, OpenGL and OpenGL ES drivers (RADV, zink)'
 url='https://www.mesa3d.org/'
-arch=('ps4' 'ps5')
+arch=('any')
 license=('MIT AND BSD-3-Clause AND SGI-B-2.0')
 options=(!strip !libtool staticlibs)
 groups=("${PLATFORM}-dev")
@@ -88,7 +88,7 @@ build() {
 	     -Dbuildtype=debugoptimized \
 	     -Db_ndebug=true \
 	     -Dradv-build-id=${build_id} \
-	     -Dradv-winsys=${CARCH} \
+	     -Dradv-winsys=${PLATFORM} \
 	     -Dvulkan-drivers=amd \
 	     -Dvulkan-layers= \
 	     -Dgallium-drivers=zink \

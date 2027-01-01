@@ -3,7 +3,7 @@ source ../platform.sh
 pkgname=${PLATFORM}-harfbuzz
 pkgver=15.2.0
 pkgrel=2
-arch=('ps4' 'ps5')
+arch=('any')
 pkgdesc="OpenType text shaping engine"
 url="https://harfbuzz.github.io/"
 license=('MIT')

@@ -4,7 +4,7 @@ pkgname=${PLATFORM}-libx264
 pkgver=0.165.r3222.b35605a
 pkgrel=2
 pkgdesc='Open Source H264/AVC video encoder'
-arch=('ps4' 'ps5')
+arch=('any')
 url='https://www.videolan.org/developers/x264.html'
 license=('GPL-2.0-only')
 source=("git+https://code.videolan.org/videolan/x264.git#branch=stable")
