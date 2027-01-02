@@ -1,12 +1,12 @@
 source ../platform.sh
 
 pkgname=libre-sce-sdk
-pkgver=r101.g6538752
+pkgver=r102.g3122eab
 pkgrel=1
 pkgdesc='An SDK for PS4 and PS5 homebrew'
 arch=('any')
 url='https://github.com/libre-sce-dev/sdk'
-_commit=6538752a3657a0eb379fb00e3cc351ebb7fc48cb # a new one rebuilds all packages
+_commit=3122eab0fd722af10599373f670da9e0fb746f51 # a new one rebuilds all packages
 license=('GPL-3.0-or-later')
 source=("libre-sce-sdk::git+${url}.git#commit=${_commit}")
 sha256sums=('SKIP')
